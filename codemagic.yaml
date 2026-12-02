@@ -127,8 +127,8 @@ workflows:
         TARGET_PLATFORM: android
         # closed testing: Google demo ads. Public release: production + your own AdMob IDs below.
         CVB_ADS_MODE: test
-        ADMOB_ANDROID_APP_ID: ""
-        ADMOB_ANDROID_INTERSTITIAL_ID: ""
+        # ADMOB_ANDROID_APP_ID: ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX        (needed only for production)
+        # ADMOB_ANDROID_INTERSTITIAL_ID: ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX (needed only for production)
         # "production" also runs the GPL source-tag check (tag v<version> must exist in the public repository)
         CHESS_RELEASE_MODE: test
       node: 22
