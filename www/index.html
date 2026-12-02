@@ -544,6 +544,17 @@ body.fullview .navBtn[data-nav=full]{background:var(--accent);color:#fff}
 }
 body.fullview .app{max-width:none}
 body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{max-width:min(100%,max(320px,calc(100vh - 300px)));max-width:min(100%,max(320px,calc(100dvh - 300px)))}
+/* Remove Ads (Android / Google Play build only) */
+.rmCard{background:var(--panel);border:1px solid var(--panel-border);border-radius:18px;padding:20px 18px;text-align:center}
+.rmStar{font-size:40px;line-height:1}
+.rmIntro{color:var(--muted);line-height:1.5;font-size:15px;margin:10px 0 14px}
+.rmPrice{font-size:24px;font-weight:800;margin-bottom:14px}
+.premium-state{min-height:20px;margin:10px 0 14px;font-size:13px;color:var(--muted);line-height:1.4}
+.premium-state.ok{color:#4caf50}.premium-state.error{color:#e57373}
+.rmCard .bigbtn{margin-top:8px}
+.rmCard button[hidden]{display:none}
+.removeAdsBtn{display:block;width:100%;background:var(--accent);color:#fff;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;margin-bottom:12px;text-align:center;font-family:inherit}
+.removeAdsBtn:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -761,8 +772,32 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   <div class="settGroup" id="privGroup">
     <button class="settRow linkRow" id="privBtn"><span class="label" data-i18n="privacyPolicy">Privacy Policy</span><span class="chev">›</span></button>
   </div>
+  <!-- Android (Google Play) build only: shown by game.js when the native layer offers "Remove Ads" -->
+  <div class="settGroup" id="adsGroup" style="display:none">
+    <button class="settRow linkRow" id="settRemoveAds"><span class="label" data-i18n="removeAds">⭐ Remove Ads</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="restorePurchBtn"><span class="label" data-i18n="restorePurchases">Restore Purchases</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="adChoicesBtn" style="display:none"><span class="label" data-i18n="adChoices">Ad privacy choices</span><span class="chev">›</span></button>
+  </div>
   <a class="tacticsBtn tacticsLink" id="settTactics" data-ct="cvb_settings" target="_blank" rel="noopener" href="#"><span aria-hidden="true">🧩</span> <span data-i18n="tacticsBtn">Chess puzzles — Chess Tactics Gym</span></a>
   <button class="bigbtn" id="aboutBtn" data-i18n="about">About</button>
+</div>
+
+<!-- REMOVE ADS (Google Play purchase, Android build only) -->
+<div class="screen" id="removeAdsScreen">
+  <div class="topbar">
+    <button class="back" id="removeAdsBack">‹</button>
+    <h2 data-i18n="rmTitle">Play without ads</h2>
+  </div>
+  <div class="rmCard">
+    <div class="rmStar">⭐</div>
+    <p class="rmIntro" data-i18n="rmIntro">One-time purchase. No subscription. Removes all ads for good.</p>
+    <div class="rmPrice" id="removeAdsPrice">—</div>
+    <button class="removeAdsBtn" id="removeAdsButton">Remove Ads</button>
+    <div class="premium-state" id="removeAdsState"></div>
+    <button class="bigbtn" id="restoreAdsButton" data-i18n="restorePurchases">Restore Purchases</button>
+    <button class="bigbtn" id="removeAdsRetryButton" hidden data-i18n="rmRetry">Try again</button>
+    <button class="bigbtn" id="privacyOptionsButton" hidden data-i18n="adChoices">Ad privacy choices</button>
+  </div>
 </div>
 
 <!-- PROFILE / STATISTICS -->

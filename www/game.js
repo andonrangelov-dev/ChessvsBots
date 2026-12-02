@@ -67,6 +67,58 @@
     vibrate(ms) { if (navigator.vibrate) navigator.vibrate(ms); },
   };
 
+  // ── Ads + "Remove Ads" (Google Play build only; the iOS bundle has no ads, see scripts/bundle-native.mjs) ──
+  const HAS_ADS = !!(Native.isNative && typeof Native.showInterstitial === 'function' && typeof Native.purchaseRemoveAds === 'function');
+  const AD_INTERVAL_MS = 4 * 60 * 1000;      // at most one interstitial every 4 minutes, only between games
+  let adsRemoved = false, consentOk = false, lastAdTime = 0, removeAdsFrom = 'settingsScreen';
+  // Resolves after the ad was closed (or at once when there is no ad to show) - never rejects
+  function maybeShowAd() {
+    if (!HAS_ADS || adsRemoved || !consentOk) return Promise.resolve(false);
+    if (Date.now() - lastAdTime < AD_INTERVAL_MS) return Promise.resolve(false);
+    try {
+      return Promise.resolve(Native.showInterstitial({ onlyIfReady: true }))
+        .then(shown => { if (shown) lastAdTime = Date.now(); return !!shown; })
+        .catch(() => false);
+    } catch (e) { return Promise.resolve(false); }
+  }
+  // leaving the game-over card is the natural break for an ad; the action continues when the ad is closed
+  function afterAd(fn) { maybeShowAd().then(() => fn()); }
+  function applyAdsUi() {
+    const g = document.getElementById('adsGroup');
+    if (g) g.style.display = HAS_ADS ? '' : 'none';
+    const s = document.getElementById('settRemoveAds');
+    if (s) s.style.display = adsRemoved ? 'none' : '';
+    refreshAdChoices();
+  }
+  async function refreshAdChoices() {
+    const btn = document.getElementById('adChoicesBtn');
+    if (!btn) return;
+    let show = false;
+    if (HAS_ADS && typeof Native.privacyOptionsRequired === 'function') {
+      try { show = !!(await Native.privacyOptionsRequired()); } catch (e) { show = false; }
+    }
+    btn.style.display = show && !adsRemoved ? '' : 'none';
+  }
+  // Google UMP consent (EEA/UK/CH) is resolved before any ad is requested
+  async function initConsent() {
+    if (!HAS_ADS || typeof Native.requestConsent !== 'function') return;
+    consentOk = false;
+    try { const r = await Native.requestConsent(); consentOk = !(r && r.canRequestAds === false); } catch (e) { consentOk = false; }
+    refreshAdChoices();
+  }
+  async function initAds() {
+    if (!HAS_ADS) { applyAdsUi(); return; }
+    try { Native.initialize(); } catch (e) {}
+    try { adsRemoved = !!(await Native.hasRemovedAds()); } catch (e) { adsRemoved = false; }
+    applyAdsUi();
+    setTimeout(() => { initConsent(); }, 600);
+  }
+  function openRemoveAds(from) {
+    removeAdsFrom = from || 'settingsScreen';
+    showScreen('removeAdsScreen');
+    try { Native.refreshUI && Native.refreshUI(); Native.refreshStore && Native.refreshStore(); } catch (e) {}
+  }
+
   const $ = id => document.getElementById(id);
   const tt = (key, vars) => {
     let s = window.t(key);
@@ -241,6 +293,7 @@
     const src = $('srcLink'); if (src) src.href = window.SOURCE_URL || '#';
     refreshAllViews();
     if (typeof updateNavLabels === 'function') updateNavLabels();
+    if (HAS_ADS) { try { Native.refreshUI && Native.refreshUI(); } catch (e) {} }
   }
   function refreshAllViews() {
     const active = document.querySelector('.screen.active');
@@ -1632,7 +1685,10 @@
     const d = window.CHESS_I18N[window._cvbLang] || window.CHESS_I18N.en;
     $('privUpdated').textContent = d.privacyUpdated;
     const email = window.PRIVACY_EMAIL || '';
-    $('privBody').innerHTML = (d.priv || window.CHESS_I18N.en.priv).map(([h, p]) =>
+    let secs = (d.priv || window.CHESS_I18N.en.priv).slice();
+    const adsSec = d.privAdsAndroid || window.CHESS_I18N.en.privAdsAndroid;
+    if (HAS_ADS && adsSec) secs[2] = adsSec;           // Google Play build: ads section instead of the iPhone/iPad one
+    $('privBody').innerHTML = secs.map(([h, p]) =>
       '<div class="privSec"><h3>' + h + '</h3><p>' + String(p).replace('{email}', email).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p></div>').join('');
   }
   // ── Links to the puzzle game Chess Tactics Gym ───────────────────────────
@@ -1805,10 +1861,10 @@
 
     $('confirmYes').addEventListener('click', () => { const f = pendingConfirm; closeConfirm(); if (f) f(); });
     $('confirmNo').addEventListener('click', closeConfirm);
-    $('goReview').addEventListener('click', () => { if (G && G.record) openReview(G.record, 'homeScreen'); });
-    $('goRematch').addEventListener('click', () => { const b = G.bot, c = G.color; startNewGame(b.id, c === 'w' ? 'b' : 'w'); });
-    $('goOther').addEventListener('click', () => { $('gameOverlay').style.display = 'none'; showScreen('botsScreen'); });
-    $('goHome').addEventListener('click', () => { $('gameOverlay').style.display = 'none'; showScreen('homeScreen'); });
+    $('goReview').addEventListener('click', () => { if (G && G.record) { const rec = G.record; afterAd(() => openReview(rec, 'homeScreen')); } });
+    $('goRematch').addEventListener('click', () => { const b = G.bot, c = G.color; afterAd(() => startNewGame(b.id, c === 'w' ? 'b' : 'w')); });
+    $('goOther').addEventListener('click', () => { $('gameOverlay').style.display = 'none'; afterAd(() => showScreen('botsScreen')); });
+    $('goHome').addEventListener('click', () => { $('gameOverlay').style.display = 'none'; afterAd(() => showScreen('homeScreen')); });
 
     $('reviewBack').addEventListener('click', () => backTo(reviewFrom));
     $('revFirst').addEventListener('click', () => jumpTo(0));
@@ -1850,6 +1906,25 @@
     bindToggle('legalToggle', 'showLegal', () => { if (board) board.setShowLegal(prefs.showLegal); });
     bindToggle('autoQueenToggle', 'autoQueen');
     $('privBtn').addEventListener('click', () => showScreen('privacyScreen'));
+    $('settRemoveAds').addEventListener('click', () => { soundClick(); openRemoveAds('settingsScreen'); });
+    $('restorePurchBtn').addEventListener('click', () => { soundClick(); openRemoveAds('settingsScreen'); try { Native.restorePurchases(); } catch (e) {} });
+    $('removeAdsBack').addEventListener('click', () => backTo(removeAdsFrom));
+    $('removeAdsButton').addEventListener('click', () => { soundClick(); try { Native.purchaseRemoveAds(); } catch (e) {} });
+    $('restoreAdsButton').addEventListener('click', () => { soundClick(); try { Native.restorePurchases(); } catch (e) {} });
+    const privacyChoices = async () => {
+      soundClick();
+      try { await Native.showPrivacyOptions(); } catch (e) {}
+      try { if (typeof Native.canRequestAds === 'function') consentOk = !!(await Native.canRequestAds()); } catch (e) {}
+      refreshAdChoices();
+    };
+    $('privacyOptionsButton').addEventListener('click', privacyChoices);
+    $('adChoicesBtn').addEventListener('click', privacyChoices);
+    window.addEventListener('chess-ads-state', ev => {
+      const d = ev.detail || {};
+      if (d.removed) adsRemoved = true;
+      if (typeof d.canRequestAds === 'boolean') consentOk = d.canRequestAds;
+      applyAdsUi();
+    });
     $('privBack').addEventListener('click', () => backTo('settingsScreen'));
     $('aboutBtn').addEventListener('click', () => { aboutFrom = 'settingsScreen'; showScreen('aboutScreen'); });
     $('aboutBack').addEventListener('click', () => backTo(aboutFrom));
@@ -1888,6 +1963,7 @@
     injectNav();
     applyMoveIcons();
     wireEvents();
+    initAds();
     renderHome();
     showScreen('homeScreen');
     setTimeout(() => { try { Engine.start(); } catch (e) {} }, 1200);     // warm the engine up while the menu is shown

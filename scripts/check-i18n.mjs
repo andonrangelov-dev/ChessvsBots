@@ -24,7 +24,7 @@ for (const l of langs) {
 }
 
 // keys referenced from code
-const code = readFileSync('www/game.js', 'utf8') + readFileSync('www/bots.js', 'utf8') + readFileSync('src/native-services.js', 'utf8');
+const code = readFileSync('www/game.js', 'utf8') + readFileSync('www/bots.js', 'utf8') + readFileSync('src/native-services.js', 'utf8') + readFileSync('src/native-services-android.js', 'utf8');
 const html = readFileSync('www/index.html', 'utf8');
 const used = new Set();
 for (const m of code.matchAll(/\b(?:tt|t|T)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) for (const s of m[1].matchAll(/'([A-Za-z_][A-Za-z0-9_]*)'/g)) used.add(s[1]);

@@ -11,7 +11,8 @@ const nav = langs.map(l => `<a href="#${l.code}">${l.flag} ${esc(l.name)}</a>`).
 const secs = langs.map(l => {
   const d = W.CHESS_I18N[l.code];
   return `<section id="${l.code}" lang="${l.code === 'pt' ? 'pt-BR' : l.code}"><h2>${esc(d.privacyPolicy)} — Chess vs Bots</h2><p class="upd">${esc(d.privacyUpdated)}</p>` +
-    d.priv.map(([h, p]) => `<h3>${esc(h)}</h3><p>${esc(p).replace('{email}', esc(W.PRIVACY_EMAIL))}</p>`).join('') + '</section>';
+    // the Android (Google Play) ads section follows the iPhone/iPad "no ads" section
+    [...d.priv.slice(0, 3), d.privAdsAndroid, ...d.priv.slice(3)].map(([h, p]) => `<h3>${esc(h)}</h3><p>${esc(p).replace('{email}', esc(W.PRIVACY_EMAIL))}</p>`).join('') + '</section>';
 }).join('\n');
 fs.writeFileSync(path.join(www, 'privacy.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -34,10 +35,10 @@ a{color:#2a5bd7}h1{margin-bottom:4px}h2{margin:26px 0 4px}p{margin:6px 0}
 @media(prefers-color-scheme:dark){body{background:#101826;color:#e8eefc}a{color:#7fb0ff}}</style></head>
 <body><h1>Chess vs Bots — Support</h1>
 <p>Chess vs Bots is an offline chess game against 40 bot characters from different countries, from about 250 to about 2800 Elo, plus five chess legends. Choose your colour, take back moves, ask for a hint, offer a draw or resign, save a game in progress and review your game afterwards to see your biggest mistakes and best move. Your player rating grows with your wins.</p>
-<h2>No ads, no purchases</h2>
-<p>The app is free, has no advertising, no in-app purchases and no tracking. It has one button that opens our puzzle game <b>Chess Tactics Gym</b>.</p>
+<h2>Ads and purchases</h2>
+<p>The app is free. The iPhone and iPad version has no advertising, no in-app purchases and no tracking. The Android (Google Play) version shows an occasional full-screen ad between games (Google AdMob); the one-time in-app purchase <b>Remove Ads</b> (Settings → Remove Ads) turns them off for good and can be restored with <b>Restore Purchases</b>. The app has one button that opens our puzzle game <b>Chess Tactics Gym</b>.</p>
 <h2>Technical support</h2>
-<p>Please write to <a href="mailto:${esc(W.PRIVACY_EMAIL)}">${esc(W.PRIVACY_EMAIL)}</a> and include your device model, iOS version, app version and a short description of the problem. Please do not send passwords or other sensitive information.</p>
+<p>Please write to <a href="mailto:${esc(W.PRIVACY_EMAIL)}">${esc(W.PRIVACY_EMAIL)}</a> and include your device model, iOS or Android version, app version and a short description of the problem. Please do not send passwords or other sensitive information.</p>
 <h2>Privacy</h2>
 <p>The game works offline and has no account. See the <a href="privacy.html">Privacy Policy</a>.</p>
 <h2>Open source</h2>

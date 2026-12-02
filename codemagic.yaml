@@ -1,7 +1,10 @@
 # Chess vs Bots: two workflows.
 #  chess-testflight  = test build (checks only warn about placeholders).
 #  chess-appstore-production = App Store build; fails while SOURCE_URL / TACTICS_URL / contact e-mail in www/privacy-config.js are placeholders.
-#  The app has no ads, no purchases and no tracking, so no AdMob / in-app purchase setup is needed.
+#  chess-android-release = Google Play AAB. The ANDROID build has AdMob interstitials + the one-time Google Play
+#  purchase "Remove Ads" (com.chessvsbots.app.removeads); the iOS builds have no ads, no purchases and no tracking.
+#  Closed testing uses Google demo ads (CVB_ADS_MODE: test). For the public release set CVB_ADS_MODE: production and
+#  fill ADMOB_ANDROID_APP_ID / ADMOB_ANDROID_INTERSTITIAL_ID with your own AdMob IDs.
 #  The local plugin native-plugins/store-sheet (installed by npm ci, added by cap sync) only shows the App Store page
 #  of Chess Tactics Gym inside the app; it needs no capability or entitlement.
 #  The version (CFBundleShortVersionString) is read from package.json.
@@ -113,7 +116,7 @@ workflows:
         submit_to_app_store: false
 
   chess-android-release:
-    name: Chess vs Bots - Google Play (AAB)
+    name: Chess vs Bots - Google Play (AAB, test ads + Remove Ads)
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -121,7 +124,13 @@ workflows:
         - hashi_upload_keystore
       vars:
         BUNDLE_ID: com.chessvsbots.app
-        CHESS_RELEASE_MODE: production
+        TARGET_PLATFORM: android
+        # closed testing: Google demo ads. Public release: production + your own AdMob IDs below.
+        CVB_ADS_MODE: test
+        ADMOB_ANDROID_APP_ID: ""
+        ADMOB_ANDROID_INTERSTITIAL_ID: ""
+        # "production" also runs the GPL source-tag check (tag v<version> must exist in the public repository)
+        CHESS_RELEASE_MODE: test
       node: 22
       java: 21
     scripts:
@@ -130,7 +139,7 @@ workflows:
           set -e
           node --version
           npm ci --no-audit --no-fund
-          npm install --no-audit --no-fund --no-save @capacitor/android@8.5.3
+          npm install --no-audit --no-fund --no-save @capacitor/android@8.5.3 @capacitor-community/admob@^8.2.0 @capgo/native-purchases@^8.9.0
           npm run native:bundle
           npm run web:check
           npm run test:engine
@@ -152,6 +161,23 @@ workflows:
               for name in ('ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png'):
                   subprocess.run(['sips', '-z', str(px), str(px), 'assets/icon-only.png', '--out', str(folder / name)], check=True, capture_output=True)
           shutil.rmtree(res / 'mipmap-anydpi-v26', ignore_errors=True)
+          # AdMob app id (Google sample id for test builds) + permissions for ads and Google Play Billing
+          sample = 'ca-app-pub-3940256099942544~3347511713'
+          production = os.environ.get('CVB_ADS_MODE', 'test').strip() == 'production'
+          admob = (os.environ.get('ADMOB_ANDROID_APP_ID') or '').strip() or ('' if production else sample)
+          if not re.fullmatch(r'ca-app-pub-\d{16}~\d{10}', admob):
+              raise SystemExit('ADMOB_ANDROID_APP_ID is missing or not a valid AdMob app ID')
+          if production and admob == sample:
+              raise SystemExit('A production build needs your own ADMOB_ANDROID_APP_ID, not the Google sample ID')
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          m = manifest.read_text()
+          if 'com.google.android.gms.ads.APPLICATION_ID' not in m:
+              m = m.replace('</application>', '    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s"/>\n    </application>' % admob, 1)
+          for perm in ('com.google.android.gms.permission.AD_ID', 'com.android.vending.BILLING', 'android.permission.ACCESS_NETWORK_STATE'):
+              if perm not in m:
+                  m = m.replace('</manifest>', '    <uses-permission android:name="%s" />\n</manifest>' % perm, 1)
+          manifest.write_text(m)
+          print('Android: AdMob app %s (%s ads), billing permission' % (admob, 'REAL' if production else 'TEST'))
           version = json.load(open('package.json'))['version']
           gradle = Path('android/app/build.gradle')
           g = gradle.read_text()
