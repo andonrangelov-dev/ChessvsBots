@@ -139,7 +139,8 @@ workflows:
           set -e
           node --version
           npm ci --no-audit --no-fund
-          npm install --no-audit --no-fund --no-save @capacitor/android@8.5.3 @capacitor-community/admob@^8.2.0 @capgo/native-purchases@^8.9.0
+          # saved into package.json on the build machine only, so that `cap sync` registers the AdMob + Billing native plugins
+          npm install --no-audit --no-fund @capacitor/android@8.5.3 @capacitor-community/admob@^8.2.0 @capgo/native-purchases@^8.9.0
           npm run native:bundle
           npm run web:check
           npm run test:engine
@@ -169,6 +170,9 @@ workflows:
               raise SystemExit('ADMOB_ANDROID_APP_ID is missing or not a valid AdMob app ID')
           if production and admob == sample:
               raise SystemExit('A production build needs your own ADMOB_ANDROID_APP_ID, not the Google sample ID')
+          plugins = Path('android/capacitor.settings.gradle').read_text()
+          if 'admob' not in plugins or 'native-purchases' not in plugins:
+              raise SystemExit('AdMob / native-purchases Capacitor plugins were not registered by cap sync')
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           m = manifest.read_text()
           if 'com.google.android.gms.ads.APPLICATION_ID' not in m:
