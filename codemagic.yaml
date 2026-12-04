@@ -159,9 +159,16 @@ workflows:
           res = Path('android/app/src/main/res')
           for d, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
               folder = res / ('mipmap-' + d); folder.mkdir(parents=True, exist_ok=True)
-              for name in ('ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png'):
+              for name in ('ic_launcher.png', 'ic_launcher_round.png'):   # legacy icons (Android 7 and older)
                   subprocess.run(['sips', '-z', str(px), str(px), 'assets/icon-only.png', '--out', str(folder / name)], check=True, capture_output=True)
-          shutil.rmtree(res / 'mipmap-anydpi-v26', ignore_errors=True)
+          # full-bleed ADAPTIVE launcher icon for Android 8+ (no small icon on a white plate):
+          # assets/android-adaptive = background layer (app icon + extended edges) + transparent foreground
+          for folder in Path('assets/android-adaptive').iterdir():
+              if folder.is_dir():
+                  dest = res / folder.name; dest.mkdir(parents=True, exist_ok=True)
+                  for f in folder.iterdir():
+                      shutil.copy(f, dest / f.name)
+          print('Android: adaptive launcher icon installed')
           # AdMob app id (Google sample id for test builds) + permissions for ads and Google Play Billing
           sample = 'ca-app-pub-3940256099942544~3347511713'
           production = os.environ.get('CVB_ADS_MODE', 'test').strip() == 'production'
