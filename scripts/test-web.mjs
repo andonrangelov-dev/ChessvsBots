@@ -295,7 +295,9 @@ try {
     const page = await newPage({});
     await page.goto(URL_); await page.waitForTimeout(400);
     const html = await page.content();
-    for (const id of ['homeRemoveAds', 'settRemoveAds', 'removeAdsScreen', 'restorePurchBtn', 'adChoicesBtn']) assert.ok(!html.includes('id="' + id + '"'), 'leftover ads element ' + id);
+    // the Google Play build shares the page: its ads group must stay hidden on the web / iPhone build
+    assert.ok(!(await page.isVisible('#adsGroup')), 'ads settings hidden without the Android ads bridge');
+    assert.ok(!html.includes('id="homeRemoveAds"'), 'no Remove Ads button on the home screen');
     assert.ok(!(await page.evaluate(() => Object.keys(window.ChessNative || {}).some(k => /interstitial|purchase|consent|ads/i.test(k)))), 'native bridge has no ads API');
     // home: puzzle button opens the other game in a new tab
     const home = await page.evaluate(() => { const a = document.getElementById('homeTactics'); return { href: a.getAttribute('href'), target: a.target, rel: a.rel, shown: a.offsetParent !== null, text: a.textContent }; });
@@ -345,8 +347,8 @@ try {
 
   // ── 8. languages, light theme, small and large phones ─────────────────────
   {
-    for (const lang of ['de', 'fr', 'es', 'it', 'pt', 'nl', 'bg']) {
-      const page = await newPage({ locale: lang === 'pt' ? 'pt-BR' : lang });
+    for (const lang of ['de', 'fr', 'es', 'it', 'pt', 'nl', 'bg', 'ja', 'ko', 'zh', 'ru', 'pl', 'tr']) {
+      const page = await newPage({ locale: lang === 'pt' ? 'pt-BR' : lang === 'zh' ? 'zh-TW' : lang });
       await page.goto(URL_); await page.waitForTimeout(400);
       assert.equal(await page.evaluate(() => window._cvbLang), lang, 'language detection ' + lang);
       await startGame(page, 3, 'w');
@@ -357,7 +359,7 @@ try {
       assert.deepEqual(page.errors, []);
       await page.context().close();
     }
-    ok('8 languages detected from the device and rendered');
+    ok('14 languages detected from the device and rendered');
     for (const vp of [{ width: 320, height: 568 }, { width: 430, height: 932 }, { width: 768, height: 1024 }]) {
       const page = await newPage({ viewport: vp });
       await page.goto(URL_); await page.waitForTimeout(300);

@@ -248,6 +248,7 @@
     if (id === 'botsScreen') renderBots();
     if (id === 'profileScreen') renderProfile();
     if (id === 'playScreen' && board) setTimeout(() => board.render(), 0);
+    duoOnScreen(id);
     window.scrollTo(0, 0);
   }
 
@@ -275,9 +276,11 @@
     if ($('homeScreen').classList.contains('active')) renderHome();
   }
 
+  // BCP-47 tag of an app language (Portuguese = Brazil, Chinese = Traditional / Taiwan)
+  function localeOf(l) { return l === 'pt' ? 'pt-BR' : l === 'zh' ? 'zh-TW' : (l || 'en'); }
   function applyLanguage(lang) {
     window._cvbLang = lang;
-    document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+    document.documentElement.lang = localeOf(lang);
     document.querySelectorAll('[data-i18n]').forEach(el => { const v = window.t(el.getAttribute('data-i18n')); if (v) el.textContent = v; });
     document.querySelectorAll('[data-title-i18n]').forEach(el => { const v = window.t(el.getAttribute('data-title-i18n')); if (v) { el.title = v; el.setAttribute('aria-label', v); } });
     const sel = $('langSel');
@@ -307,6 +310,8 @@
     if (id === 'settingsScreen') renderSettings();
     if (id === 'privacyScreen') renderPrivacy();
     if (id === 'reviewScreen') renderReview();
+    if (id === 'duoSetupScreen') renderDuoSetup();
+    if (id === 'duoScreen') renderDuo();
     updateColorButtons();
   }
 
@@ -403,7 +408,7 @@
   }
   function countryNames() {
     let dn = null;
-    try { dn = new Intl.DisplayNames([window._cvbLang === 'pt' ? 'pt-BR' : (window._cvbLang || 'en')], { type: 'region' }); } catch (e) {}
+    try { dn = new Intl.DisplayNames([localeOf(window._cvbLang)], { type: 'region' }); } catch (e) {}
     const list = Avatars.ALL_CODES.filter(c => c !== 'OL').map(c => ({ c, n: (dn && dn.of(c)) || c })).sort((a, b) => a.n.localeCompare(b.n, window._cvbLang || 'en'));
     return [{ c: 'OL', n: tt('olympicFlag') }].concat(list);      // the Olympic flag right after "No country"
   }
@@ -528,6 +533,11 @@
     if (r) r.innerHTML = tt('yourRating') + ': <b>' + stats.rating + '</b><small>' + tt(levelKey(stats.rating)) + (stats.games < 10 ? ' · ' + tt('provisional') : '') + '</small>';
     const pc = $('homeProfile');
     if (pc) pc.innerHTML = profAvatarHtml() + '<span class="pcName">' + esc(profName()) + ' ' + profFlagHtml(14) + '</span><span class="pcEdit" aria-hidden="true">✎</span>';
+    const dc = $('duoContinueBtn');
+    if (dc) {
+      dc.style.display = duoSaved ? '' : 'none';
+      if (duoSaved) dc.textContent = tt('duoContinue', { w: (duoSaved.w || '').trim() || tt('white'), b: (duoSaved.b || '').trim() || tt('black') });
+    }
     const cont = $('continueBtn');
     if (cont) {
       if (saved) { const b = Bots.byId(saved.botId); cont.style.display = ''; cont.textContent = tt('continueVs', { bot: b.name, elo: b.elo }); $('playBtn').classList.remove('primary'); $('playBtn').classList.add('soft'); }
@@ -607,7 +617,7 @@
   }
   // The text under the picture: a greeting in the bot's own language + a short description (translated into the app language).
   // The five legends get a factual biography instead (no invented quotes).
-  const countryName = cc => { try { return new Intl.DisplayNames([window._cvbLang === 'pt' ? 'pt-BR' : (window._cvbLang || 'en')], { type: 'region' }).of(cc) || cc; } catch (e) { return cc; } };
+  const countryName = cc => { try { return new Intl.DisplayNames([localeOf(window._cvbLang)], { type: 'region' }).of(cc) || cc; } catch (e) { return cc; } };
   function botBioHtml(b) {
     if (b.legend) {
       return '<div class="bioLine">' + esc(b.years) + ' · ' + Bots.flag(b, 12) + ' ' + esc(countryName(b.cc)) + ' · <b>' + esc(tt('legendLabel')) + '</b></div>' +
@@ -1014,6 +1024,7 @@
   }
 
   function showGameOver(rec, delta, before, assisted) {
+    resetGameOverCard();
     const bot = G.bot;
     $('goIcon').innerHTML = rec.res === 'w' ? '🏆' : rec.res === 'd' ? '🤝' : Bots.avatar(bot);
     $('goTitle').textContent = tt(rec.res === 'w' ? 'goWin' : rec.res === 'd' ? 'goDraw' : 'goLoss');
@@ -1451,7 +1462,7 @@
   const periodName = k => tt(k === 'all' ? 'perAll' : 'per' + k);
   let statsPeriod = 'all', statsBot = null, recLimit = 10;
   const periodCutoff = () => { const p = PERIODS.find(x => x[0] === statsPeriod); return p && p[1] ? Date.now() - p[1] * 86400000 : 0; };
-  const locale = () => (window._cvbLang === 'pt' ? 'pt-BR' : (window._cvbLang || 'en'));
+  const locale = () => localeOf(window._cvbLang);
   function fmtWhen(t) {
     const d = new Date(t);
     try { return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }); }
@@ -1609,7 +1620,7 @@
   function openSettings(from) {
     soundClick();
     settingsFrom = from;
-    $('settContinue').style.display = from === 'playScreen' ? '' : 'none';
+    $('settContinue').style.display = from === 'playScreen' || from === 'duoScreen' ? '' : 'none';
     renderSettings();
     showScreen('settingsScreen');
   }
@@ -1758,6 +1769,396 @@
     return a;
   }
 
+  // ── Two players on one device ────────────────────────────────────────────
+  // Two people share the phone: face to face (phone on the table, the top panel is turned towards the other player)
+  // or passing the phone (the board turns to the player to move). Optional clock with a bonus per move.
+  // No hints; a take-back or a draw offer has to be accepted by the other player on their own panel.
+  // The game in progress is kept on the device ('duo'); it does not change any rating or bot statistics.
+  const DUO_MINUTES = [0, 1, 3, 5, 10, 15, 30, 60];
+  const DUO_BONUS = [0, 2, 3, 5, 10];
+  let duoCfg = { w: '', b: '', min: 0, inc: 0, seat: 'face' };   // last used settings (prefs.duo)
+  let D = null;           // { chess, w, b, min, inc, seat, rem:{w,b}, clk:[{w,b}], run, since, req, confirm, over, result, t }
+  let duoBoard = null, duoTimer = 0, duoSaved = null;
+  const otherSide = s => (s === 'w' ? 'b' : 'w');
+  const duoName = s => {
+    const n = D ? String(D[s] || '').trim() : '';
+    return n || tt(s === 'w' ? 'white' : 'black');
+  };
+  function loadDuo() {
+    const c = prefs.duo;
+    if (c && typeof c === 'object') {
+      duoCfg.w = typeof c.w === 'string' ? c.w.slice(0, 20) : '';
+      duoCfg.b = typeof c.b === 'string' ? c.b.slice(0, 20) : '';
+      duoCfg.min = DUO_MINUTES.includes(c.min) ? c.min : 0;
+      duoCfg.inc = DUO_BONUS.includes(c.inc) ? c.inc : 0;
+      duoCfg.seat = c.seat === 'pass' ? 'pass' : 'face';
+    }
+    const s = storageGet('duo', null);
+    duoSaved = s && Array.isArray(s.moves) ? s : null;
+  }
+  function openDuoSetup() {
+    renderDuoSetup();
+    showScreen('duoSetupScreen');
+  }
+  function renderDuoSetup() {
+    const pal = currentPalette();
+    const icon = (id, side) => {
+      const box = $(id); if (!box) return;
+      box.innerHTML = '';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      ChessCore.renderGrid(svg, prefs.pieceSet, [[{ bg: side === 'w' ? pal.light : pal.dark, p: side + 'K' }]]);
+      box.appendChild(svg);
+    };
+    icon('duoIcoW', 'w'); icon('duoIcoB', 'b');
+    $('duoNameW').value = duoCfg.w; $('duoNameB').value = duoCfg.b;
+    $('duoNameW').placeholder = tt('white'); $('duoNameB').placeholder = tt('black');
+    const mins = $('duoMinutes');
+    mins.innerHTML = DUO_MINUTES.map(m => '<button type="button" class="chip' + (m === duoCfg.min ? ' active' : '') + '" data-min="' + m + '">' + (m ? tt('duoMin', { n: m }) : tt('duoNoClock')) + '</button>').join('');
+    const inc = $('duoBonus');
+    inc.innerHTML = DUO_BONUS.map(s => '<button type="button" class="chip' + (s === duoCfg.inc ? ' active' : '') + '" data-inc="' + s + '">' + tt('duoIncN', { n: s }) + '</button>').join('');
+    $('duoBonusWrap').style.display = duoCfg.min ? '' : 'none';
+    $('duoClockNote').style.display = duoCfg.min ? '' : 'none';
+    document.querySelectorAll('#duoSeat button').forEach(b => b.classList.toggle('active', b.dataset.seat === duoCfg.seat));
+    $('duoSeatNote').textContent = tt(duoCfg.seat === 'pass' ? 'duoPassDesc' : 'duoFaceDesc');
+  }
+  function saveDuoCfg() {
+    duoCfg.w = $('duoNameW').value.slice(0, 20); duoCfg.b = $('duoNameB').value.slice(0, 20);
+    prefs.duo = { w: duoCfg.w, b: duoCfg.b, min: duoCfg.min, inc: duoCfg.inc, seat: duoCfg.seat };
+    savePrefs();
+  }
+
+  function newDuo(cfg, moves, extra) {
+    const chess = new Chess();
+    for (const u of moves || []) chess.move(uciParts(u));
+    const ms = cfg.min * 60000;
+    const d = { chess, w: cfg.w, b: cfg.b, min: cfg.min, inc: cfg.inc, seat: cfg.seat,
+      rem: { w: ms, b: ms }, clk: [{ w: ms, b: ms }], run: null, since: 0, req: null, confirm: null, over: false, result: null, t: Date.now() };
+    if (extra) {
+      if (extra.rem && Number.isFinite(extra.rem.w) && Number.isFinite(extra.rem.b)) d.rem = { w: extra.rem.w, b: extra.rem.b };
+      if (Array.isArray(extra.clk) && extra.clk.length === d.chess.history().length + 1) d.clk = extra.clk;
+      else { d.clk = []; for (let i = 0; i <= d.chess.history().length; i++) d.clk.push({ w: d.rem.w, b: d.rem.b }); }
+      d.t = extra.t || d.t;
+    }
+    return d;
+  }
+  function startDuo() {
+    saveDuoCfg();
+    const go = () => {
+      $('gameOverlay').style.display = 'none';
+      D = newDuo(duoCfg, []);
+      saveDuo();
+      enterDuo();
+    };
+    if (duoSaved && !(D && D.over)) confirmDialog(tt('duoNewTitle'), tt('duoNewText'), tt('startGame'), go);
+    else go();
+  }
+  function resumeDuo() {
+    if (!duoSaved) return;
+    const s = duoSaved;
+    try { D = newDuo({ w: s.w || '', b: s.b || '', min: DUO_MINUTES.includes(s.min) ? s.min : 0, inc: DUO_BONUS.includes(s.inc) ? s.inc : 0, seat: s.seat === 'pass' ? 'pass' : 'face' }, s.moves, s); }
+    catch (e) { duoSaved = null; storageDel('duo'); renderHome(); return; }
+    enterDuo();
+  }
+  function saveDuo() {
+    if (!D || D.over) return;
+    duoPause();
+    duoSaved = { w: D.w, b: D.b, min: D.min, inc: D.inc, seat: D.seat, t: D.t,
+      moves: D.chess.history({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')), rem: D.rem, clk: D.clk };
+    storageSet('duo', duoSaved);
+    duoResume();
+  }
+  function enterDuo() {
+    if (!duoBoard) { duoBoard = ChessCore.create($('duoBoardSvg')); duoBoard.onMove = onDuoMove; }
+    duoBoard.setChess(D.chess);
+    duoBoard.setShowLegal(prefs.showLegal);
+    const h = D.chess.history({ verbose: true });
+    if (h.length) { const m = h[h.length - 1]; duoBoard.setLast(m.from, m.to); }
+    $('duoScreen').classList.toggle('face', D.seat === 'face');
+    showScreen('duoScreen');
+    renderDuo();
+    duoBoard.render();
+  }
+  // bottom side: White face to face; the player to move when the phone is passed
+  const duoBottom = () => (D.seat === 'pass' ? (D.over ? (D.lastBottom || 'w') : D.chess.turn()) : 'w');
+
+  // ── clock
+  const duoClockOn = () => !!(D && D.min > 0);
+  function duoLeft(side) { return D.rem[side] - (D.run === side ? Date.now() - D.since : 0); }
+  function duoPause() {
+    if (!D || !D.run) return;
+    D.rem[D.run] = Math.max(0, D.rem[D.run] - (Date.now() - D.since));
+    D.run = null;
+  }
+  function duoResume() {
+    if (!D || D.over || !duoClockOn() || D.run || D.req || D.confirm) return;
+    if (!$('duoScreen').classList.contains('active') || document.visibilityState === 'hidden') return;
+    if (D.chess.history().length < 2) return;            // the clocks start after White's and Black's first moves
+    D.run = D.chess.turn(); D.since = Date.now();
+    if (!duoTimer) duoTimer = setInterval(duoTick, 100);
+  }
+  function duoTick() {
+    if (!D || !D.run) { clearInterval(duoTimer); duoTimer = 0; return; }
+    const s = D.run;
+    if (duoLeft(s) <= 0) { D.rem[s] = 0; D.run = null; duoTimeout(s); return; }
+    renderDuoClocks();
+  }
+  function fmtClock(ms) {
+    ms = Math.max(0, ms);
+    const s = Math.floor(ms / 1000), m = Math.floor(s / 60), sec = s % 60;
+    if (ms < 10000) return '0:' + String(sec).padStart(2, '0') + '.' + Math.floor(ms % 1000 / 100);
+    if (m >= 60) return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+    return m + ':' + String(sec).padStart(2, '0');
+  }
+  function renderDuoClocks() {
+    if (!D) return;
+    for (const pos of ['Top', 'Bot']) {
+      const el = $('duoClock' + pos); if (!el) continue;
+      const side = el.dataset.side;
+      if (!duoClockOn() || !side) { el.style.display = 'none'; continue; }
+      el.style.display = '';
+      const left = duoLeft(side);
+      el.textContent = fmtClock(left);
+      el.classList.toggle('run', D.run === side);
+      el.classList.toggle('low', left < 10000);
+    }
+  }
+
+  // ── drawing the screen
+  function duoPanelHtml(side, pos) {
+    const turn = !D.over && D.chess.turn() === side;
+    const other = otherSide(side);
+    let status = '', body = '';
+    if (D.confirm === side) {             // this player pressed "Resign": confirm on the own panel
+      status = tt('resignTitle');
+      body = '<button class="duoAct danger" data-act="resignYes" data-side="' + side + '">' + esc(tt('resignYes')) + '</button><button class="duoAct" data-act="confirmNo" data-side="' + side + '">' + esc(tt('cancel')) + '</button>';
+    } else if (D.req && D.req.by === other) {     // the other player asks something: answer here
+      status = tt(D.req.type === 'undo' ? 'duoAskUndo' : 'duoAskDraw', { name: duoName(other) });
+      body = '<button class="duoAct ok" data-act="accept" data-side="' + side + '">' + esc(tt('duoAccept')) + '</button><button class="duoAct" data-act="decline" data-side="' + side + '">' + esc(tt('duoDecline')) + '</button>';
+    } else if (D.req && D.req.by === side) {
+      status = tt('duoWaitAnswer', { name: duoName(other) });
+      body = '<button class="duoAct" data-act="cancelReq" data-side="' + side + '">' + esc(tt('cancel')) + '</button>';
+    } else {
+      if (D.over) status = '';
+      else if (D.note && D.note.side === side) status = D.note.text;
+      else if (turn) status = D.chess.isCheck() ? tt('check') : tt('yourMove');
+      const myMoves = duoMovesOf(side);
+      const dis = c => (c ? '' : ' disabled');
+      body = '<button class="duoAct" data-act="undo" data-side="' + side + '"' + dis(!D.over && myMoves > 0) + '><span class="ci">↶</span>' + esc(tt('undo')) + '</button>' +
+        '<button class="duoAct" data-act="draw" data-side="' + side + '"' + dis(!D.over && D.chess.history().length >= 2) + '><span class="ci">½</span>' + esc(tt('drawShort')) + '</button>' +
+        '<button class="duoAct" data-act="resign" data-side="' + side + '"' + dis(!D.over) + '><span class="ci">⚑</span>' + esc(tt('resignShort')) + '</button>';
+    }
+    const two = (body.match(/<button/g) || []).length === 2 ? ' two' : '';
+    const st = status ? '<div class="duoStatus' + (turn && !D.req && !D.confirm && D.chess.isCheck() ? ' warn' : '') + '">' + esc(status) + '</div>' : '<div class="duoStatus"></div>';
+    return '<div class="duoHead"><i class="colDot ' + side + '" aria-hidden="true"></i><div class="duoInfo"><div class="pName">' + esc(duoName(side)) + '</div><div class="pCap" id="duoCap' + pos + '"></div></div>' +
+      '<div class="duoClock" id="duoClock' + pos + '" data-side="' + side + '" role="timer"></div></div>' + st + '<div class="duoBtns' + two + '">' + body + '</div>';
+  }
+  // moves played by one side (a take-back needs at least one)
+  function duoMovesOf(side) {
+    const n = D.chess.history().length;
+    return side === 'w' ? Math.ceil(n / 2) : Math.floor(n / 2);
+  }
+  function renderDuo() {
+    if (!D) return;
+    const bottom = duoBottom(), top = otherSide(bottom);
+    const orient = bottom === 'w' ? 'white' : 'black';
+    if (duoBoard.getOrientation() !== orient) duoBoard.setOrientation(orient);
+    const canMove = !D.over && !D.req && !D.confirm;
+    duoBoard.setMover(canMove ? D.chess.turn() : null);
+    duoBoard.setLocked(!canMove);
+    const pt = $('duoTop'), pb = $('duoBot');
+    pt.innerHTML = duoPanelHtml(top, 'Top'); pb.innerHTML = duoPanelHtml(bottom, 'Bot');
+    const active = s => !D.over && D.chess.turn() === s;
+    pt.classList.toggle('on', active(top)); pb.classList.toggle('on', active(bottom));
+    pt.classList.toggle('ask', !!(D.req && D.req.by === bottom) || D.confirm === top);
+    pb.classList.toggle('ask', !!(D.req && D.req.by === top) || D.confirm === bottom);
+    // captured pieces + material, as in the game against a bot
+    const b = D.chess.board();
+    const cnt = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
+    let mat = 0;
+    for (const row of b) for (const p of row) if (p && p.type !== 'k') { cnt[p.color][p.type]++; mat += (p.color === 'w' ? 1 : -1) * SAN_PIECE_VAL[p.type]; }
+    const start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+    const fill = (el, capturer) => {
+      const victim = otherSide(capturer);
+      el.innerHTML = '';
+      for (const t of ['q', 'r', 'b', 'n', 'p']) for (let i = 0; i < Math.max(0, start[t] - cnt[victim][t]); i++) el.appendChild(pieceIcon(victim, t, 17));
+      const adv = capturer === 'w' ? mat : -mat;
+      if (adv > 0) { const s = document.createElement('b'); s.textContent = '+' + adv; el.appendChild(s); }
+    };
+    fill($('duoCapTop'), top); fill($('duoCapBot'), bottom);
+    const hist = D.chess.history();
+    let html = '';
+    for (let i = 0; i < hist.length; i++) {
+      if (i % 2 === 0) html += '<span class="n">' + (i / 2 + 1) + '.</span>';
+      html += '<span' + (i === hist.length - 1 ? ' class="cur"' : '') + '>' + hist[i] + '</span>';
+    }
+    const strip = $('duoMoves'); strip.innerHTML = html; strip.scrollLeft = strip.scrollWidth;
+    $('duoTitle').textContent = duoName('w') + ' – ' + duoName('b');
+    $('duoSub').textContent = D.min ? tt('duoMin', { n: D.min }) + (D.inc ? ' ' + tt('duoIncN', { n: D.inc }) : '') : tt('duoNoClock');
+    renderDuoClocks();
+  }
+
+  // ── moves
+  function onDuoMove(from, to, needsPromo) {
+    if (!D || D.over || D.req || D.confirm) return;
+    if (needsPromo) {
+      if (prefs.autoQueen) return duoApply(from, to, 'q');
+      askPromotion(D.chess.turn(), p => duoApply(from, to, p));
+      return;
+    }
+    duoApply(from, to);
+  }
+  function duoApply(from, to, promotion) {
+    if (!D || D.over) return false;
+    const mover = D.chess.turn();
+    duoPause();
+    const piece = D.chess.get(from);
+    let mv;
+    try { mv = D.chess.move({ from, to, promotion }); } catch (e) { mv = null; }
+    if (!mv) { duoResume(); return false; }
+    if (duoClockOn() && D.chess.history().length > 2) D.rem[mover] += D.inc * 1000;   // the bonus counts from the moves with a running clock
+    D.clk.push({ w: D.rem.w, b: D.rem.b });
+    D.note = null;
+    duoBoard.setLast(from, to);
+    if (D.seat !== 'pass') duoBoard.slide(from, to, piece);
+    if (D.chess.isCheck()) { soundCheck(); doVibrate(60); }
+    else if (mv.captured) { soundCapture(); doVibrate(30); }
+    else soundMove();
+    if (D.chess.isGameOver()) {
+      const ch = D.chess;
+      if (ch.isCheckmate()) duoEnd(mover, 'checkmate');
+      else duoEnd(null, ch.isStalemate() ? 'stalemate' : ch.isInsufficientMaterial() ? 'material' : ch.isThreefoldRepetition() ? 'repetition' : 'fifty');
+      return true;
+    }
+    saveDuo();
+    renderDuo();
+    return true;
+  }
+
+  // ── take-back, draw offer, resign (each on the player's own panel)
+  function onDuoAction(e) {
+    const btn = e.target.closest('button[data-act]'); if (!btn || btn.disabled || !D) return;
+    const act = btn.dataset.act, side = btn.dataset.side;
+    soundClick();
+    if (act === 'undo' || act === 'draw') {
+      if (D.over || D.req || D.confirm) return;
+      D.req = { type: act, by: side };
+      D.note = null;
+      duoPause();
+    } else if (act === 'cancelReq') { D.req = null; }
+    else if (act === 'accept') {
+      const r = D.req; D.req = null;
+      if (r && r.type === 'draw') { duoEnd(null, 'agreement'); return; }
+      if (r && r.type === 'undo') duoTakeBack(r.by);
+    } else if (act === 'decline') {
+      const r = D.req; D.req = null;
+      if (r) D.note = { side: r.by, text: tt(r.type === 'undo' ? 'duoNoUndo' : 'duoNoDraw', { name: duoName(otherSide(r.by)) }) };
+    } else if (act === 'resign') { if (!D.over) { D.confirm = side; duoPause(); } }
+    else if (act === 'confirmNo') { D.confirm = null; }
+    else if (act === 'resignYes') { D.confirm = null; duoEnd(otherSide(side), 'resign', side); return; }
+    renderDuo();
+    duoBoard.render();
+    duoResume();
+  }
+  // take back the last move of `side` (and the other player's answer, if there was one)
+  function duoTakeBack(side) {
+    const n0 = D.chess.history().length;
+    let n = D.chess.turn() === side ? 2 : 1;
+    if (n > n0) n = n0;
+    if (n < 1) return;
+    for (let i = 0; i < n; i++) { D.chess.undo(); D.clk.pop(); }
+    const c = D.clk[D.clk.length - 1] || { w: D.min * 60000, b: D.min * 60000 };
+    D.rem = { w: c.w, b: c.b };
+    const h = D.chess.history({ verbose: true });
+    duoBoard.setChess(D.chess);
+    if (h.length) { const m = h[h.length - 1]; duoBoard.setLast(m.from, m.to); }
+    saveDuo();
+  }
+  function duoTimeout(side) {
+    const other = otherSide(side);
+    // FIDE: the game is drawn if the opponent cannot checkmate with any series of legal moves (here: only a bare king or king + minor piece)
+    const pieces = D.chess.board().flat().filter(p => p && p.color === other && p.type !== 'k');
+    const cannotMate = pieces.length === 0 || (pieces.length === 1 && (pieces[0].type === 'n' || pieces[0].type === 'b'));
+    if (cannotMate) duoEnd(null, 'timeoutDraw', side);
+    else duoEnd(other, 'timeout', side);
+  }
+
+  // ── game end
+  function duoEnd(winner, reason, loserSide) {
+    if (!D || D.over) return;
+    duoPause();
+    clearInterval(duoTimer); duoTimer = 0;
+    D.lastBottom = duoBottom();
+    D.over = true; D.req = null; D.confirm = null; D.note = null;
+    D.result = { winner, reason, loser: loserSide || (winner ? otherSide(winner) : null) };
+    duoSaved = null; storageDel('duo');
+    renderDuo();
+    const me = D;
+    setTimeout(() => { if (D === me) showDuoOver(); }, 900);
+  }
+  function duoRecord() {
+    if (!D) return null;
+    if (D.record) return D.record;
+    const moves = D.chess.history({ verbose: true }).map(m => m.from + m.to + (m.promotion || ''));
+    const r = D.result || {};
+    const score = r.winner === 'w' ? '1-0' : r.winner === 'b' ? '0-1' : '1/2-1/2';
+    const clocks = D.min ? { initialMs: D.min * 60000, moves: D.clk.slice(1).map((c, i) => (i % 2 ? c.b : c.w)) } : null;
+    D.record = { id: Date.now(), t: Date.now(), imported: true, duo: true, color: 'w', res: 'u', score, moves,
+      wName: duoName('w'), bName: duoName('b'), wElo: null, bElo: null, myName: duoName('w'), oppName: duoName('b'),
+      clocks, timeControl: D.min ? (D.min * 60) + (D.inc ? '+' + D.inc : '') : null };
+    return D.record;
+  }
+  function showDuoOver() {
+    const r = D.result || {};
+    $('goIcon').innerHTML = r.winner ? '🏆' : '🤝';
+    $('goTitle').textContent = r.winner ? tt('duoWins', { name: duoName(r.winner) }) : tt('goDraw');
+    const loser = r.loser ? duoName(r.loser) : '', winner = r.winner ? duoName(r.winner) : '';
+    let reason;
+    if (r.reason === 'checkmate') reason = tt('duoMate', { name: winner });
+    else if (r.reason === 'resign') reason = tt('duoResigned', { name: loser });
+    else if (r.reason === 'timeout') reason = tt('duoTimeout', { name: loser });
+    else if (r.reason === 'timeoutDraw') reason = tt('duoTimeoutDraw', { name: loser, other: duoName(otherSide(r.loser)) });
+    else reason = tt('r_' + r.reason);
+    $('goReason').textContent = reason;
+    $('goRating').innerHTML = '';
+    $('goTactics').style.display = 'none';
+    $('goRematch').textContent = tt('duoRematch');
+    $('goOther').textContent = tt('newGame');
+    $('gameOverlay').dataset.mode = 'duo';
+    $('gameOverlay').style.display = 'flex';
+    if (r.winner) { soundWin(); doVibrate(120); } else { soundDraw(); doVibrate(100); }
+  }
+  // the game-over card is shared with the bot games: restore its labels for them
+  function resetGameOverCard() {
+    $('gameOverlay').dataset.mode = '';
+    $('goRematch').textContent = tt('rematch');
+    $('goOther').textContent = tt('otherBot');
+  }
+  function duoReview() {
+    const rec = duoRecord(); if (!rec) return;
+    if (!stats.imports.some(x => x.id === rec.id)) {
+      stats.imports.unshift(rec);
+      if (stats.imports.length > MAX_IMPORTS) stats.imports.length = MAX_IMPORTS;
+      saveStats();
+    }
+    openReview(rec, 'homeScreen');
+  }
+  function duoRematch() {
+    if (!D) return;
+    // the players change colours: the names swap sides
+    duoCfg = { w: D.b, b: D.w, min: D.min, inc: D.inc, seat: D.seat };
+    prefs.duo = Object.assign({}, duoCfg); savePrefs();
+    D = newDuo(duoCfg, []);
+    saveDuo();
+    enterDuo();
+  }
+  function duoOnScreen(id) {
+    if (!D) return;
+    if (id === 'duoScreen' || id === 'settingsScreen' && settingsFrom === 'duoScreen') {
+      if (id === 'duoScreen') setTimeout(() => { if (duoBoard) duoBoard.render(); duoResume(); renderDuoClocks(); }, 0);
+      else { duoPause(); if (!D.over) saveDuo(); }
+    } else if (!D.over) { duoPause(); saveDuo(); duoPause(); }
+  }
+
   // ── Navigation buttons on every page: full view, settings, home ───────────
   const NAV_SVG = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const NAV_ICON = {
@@ -1811,7 +2212,7 @@
   function injectNav() {
     const mk = kind => { const b = document.createElement('button'); b.type = 'button'; b.className = 'smallbtn navBtn'; b.dataset.nav = kind; b.innerHTML = NAV_ICON[kind]; b.addEventListener('click', onNavClick); return b; };
     // pages with a title bar: a row of buttons under the title (as in Chess Tactics Gym)
-    const pages = { importScreen: true, botsScreen: true, profileScreen: true, setupScreen: true, reviewScreen: true, settingsScreen: false, statsScreen: true, privacyScreen: true, aboutScreen: true };
+    const pages = { duoSetupScreen: true, importScreen: true, botsScreen: true, profileScreen: true, setupScreen: true, reviewScreen: true, settingsScreen: false, statsScreen: true, privacyScreen: true, aboutScreen: true };
     for (const id of Object.keys(pages)) {
       const bar = document.querySelector('#' + id + ' .topbar'); if (!bar) continue;
       const row = document.createElement('div'); row.className = 'topbarBtns';
@@ -1821,6 +2222,8 @@
     // the game screen: in the header line
     const pt = document.querySelector('#playScreen .playTop');
     if (pt) { pt.appendChild(mk('full')); pt.appendChild(mk('home')); pt.appendChild(mk('gear')); }
+    const dt = document.querySelector('#duoScreen .playTop');
+    if (dt) { dt.appendChild(mk('full')); dt.appendChild(mk('home')); dt.appendChild(mk('gear')); }
     // the home screen: full view in the corner (settings is already there)
     const hero = document.querySelector('#homeScreen .homeHero');
     if (hero) { const b = mk('full'); b.classList.add('homeFull'); hero.appendChild(b); }
@@ -1834,6 +2237,21 @@
     $('langSel').addEventListener('change', e => { prefs.lang = e.target.value; savePrefs(); applyLanguage(prefs.lang); });
     $('continueBtn').addEventListener('click', () => { soundClick(); resumeGame(); });
     $('playBtn').addEventListener('click', () => { soundClick(); showScreen('botsScreen'); });
+    $('duoBtn').addEventListener('click', () => { soundClick(); openDuoSetup(); });
+    $('duoContinueBtn').addEventListener('click', () => { soundClick(); resumeDuo(); });
+    $('duoSetupBack').addEventListener('click', () => { saveDuoCfg(); backTo('homeScreen'); });
+    $('duoNameW').addEventListener('input', saveDuoCfg);
+    $('duoNameB').addEventListener('input', saveDuoCfg);
+    const swapNames = () => { const a = $('duoNameW').value; $('duoNameW').value = $('duoNameB').value; $('duoNameB').value = a; saveDuoCfg(); };
+    $('duoSwap').addEventListener('click', () => { soundClick(); swapNames(); });
+    $('duoRandom').addEventListener('click', () => { soundClick(); if (Math.random() < 0.5) swapNames(); const wn = $('duoNameW').value.trim() || tt('white'); showToast(tt('duoRandomDone', { name: wn })); });
+    $('duoMinutes').addEventListener('click', e => { const b = e.target.closest('button[data-min]'); if (!b) return; soundClick(); duoCfg.min = +b.dataset.min; saveDuoCfg(); renderDuoSetup(); });
+    $('duoBonus').addEventListener('click', e => { const b = e.target.closest('button[data-inc]'); if (!b) return; soundClick(); duoCfg.inc = +b.dataset.inc; saveDuoCfg(); renderDuoSetup(); });
+    $('duoSeat').addEventListener('click', e => { const b = e.target.closest('button[data-seat]'); if (!b) return; soundClick(); duoCfg.seat = b.dataset.seat; saveDuoCfg(); renderDuoSetup(); });
+    $('duoStartBtn').addEventListener('click', () => { soundClick(); startDuo(); });
+    $('duoBack').addEventListener('click', () => { soundClick(); renderHome(); showScreen('homeScreen'); });
+    $('duoTop').addEventListener('click', onDuoAction);
+    $('duoBot').addEventListener('click', onDuoAction);
     $('statsBtn').addEventListener('click', () => { soundClick(); statsBot = null; showScreen('statsScreen'); });
     $('analyseHomeBtn').addEventListener('click', () => { soundClick(); openImport('homeScreen'); });
     $('importBack').addEventListener('click', () => backTo(importFrom));
@@ -1861,9 +2279,10 @@
 
     $('confirmYes').addEventListener('click', () => { const f = pendingConfirm; closeConfirm(); if (f) f(); });
     $('confirmNo').addEventListener('click', closeConfirm);
-    $('goReview').addEventListener('click', () => { if (G && G.record) { const rec = G.record; afterAd(() => openReview(rec, 'homeScreen')); } });
-    $('goRematch').addEventListener('click', () => { const b = G.bot, c = G.color; afterAd(() => startNewGame(b.id, c === 'w' ? 'b' : 'w')); });
-    $('goOther').addEventListener('click', () => { $('gameOverlay').style.display = 'none'; afterAd(() => showScreen('botsScreen')); });
+    const duoCard = () => $('gameOverlay').dataset.mode === 'duo';
+    $('goReview').addEventListener('click', () => { if (duoCard()) { $('gameOverlay').style.display = 'none'; afterAd(duoReview); return; } if (G && G.record) { const rec = G.record; afterAd(() => openReview(rec, 'homeScreen')); } });
+    $('goRematch').addEventListener('click', () => { if (duoCard()) { $('gameOverlay').style.display = 'none'; afterAd(duoRematch); return; } const b = G.bot, c = G.color; afterAd(() => startNewGame(b.id, c === 'w' ? 'b' : 'w')); });
+    $('goOther').addEventListener('click', () => { const duo = duoCard(); $('gameOverlay').style.display = 'none'; afterAd(() => (duo ? openDuoSetup() : showScreen('botsScreen'))); });
     $('goHome').addEventListener('click', () => { $('gameOverlay').style.display = 'none'; afterAd(() => showScreen('homeScreen')); });
 
     $('reviewBack').addEventListener('click', () => backTo(reviewFrom));
@@ -1900,10 +2319,10 @@
     eg.addEventListener('pointercancel', () => { dragging = false; });
 
     $('settBack').addEventListener('click', () => { soundClick(); showScreen(settingsFrom); });
-    $('settContinue').addEventListener('click', () => { soundClick(); showScreen('playScreen'); });
+    $('settContinue').addEventListener('click', () => { soundClick(); showScreen(settingsFrom === 'duoScreen' ? 'duoScreen' : 'playScreen'); });
     document.querySelectorAll('#themeSeg button').forEach(b => b.addEventListener('click', () => { prefs.theme = b.dataset.v; savePrefs(); applyTheme(); renderSettings(); }));
     bindToggle('soundToggle', 'sound'); bindToggle('vibToggle', 'vibrate');
-    bindToggle('legalToggle', 'showLegal', () => { if (board) board.setShowLegal(prefs.showLegal); });
+    bindToggle('legalToggle', 'showLegal', () => { if (board) board.setShowLegal(prefs.showLegal); if (duoBoard) duoBoard.setShowLegal(prefs.showLegal); });
     bindToggle('autoQueenToggle', 'autoQueen');
     $('privBtn').addEventListener('click', () => showScreen('privacyScreen'));
     $('settRemoveAds').addEventListener('click', () => { soundClick(); openRemoveAds('settingsScreen'); });
@@ -1945,7 +2364,10 @@
     });
     $('profDelBtn').addEventListener('click', () => confirmDialog(tt('deletePlayer'), tt('deletePlayerText', { name: playerLabel(profile) }), tt('deletePlayer'), deleteProfile));
 
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { saveGame(); } catch (e) {} } });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { try { saveGame(); } catch (e) {} try { if (D && !D.over) { duoPause(); saveDuo(); duoPause(); } } catch (e) {} }
+      else { try { duoResume(); renderDuoClocks(); } catch (e) {} }
+    });
     if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (prefs.theme === 'system') applyTheme(); }); } catch (e) {} }
   }
 
@@ -1957,6 +2379,7 @@
     ChessCore.setPieceSet(prefs.pieceSet);
     ChessCore.setCoordMode(prefs.coordMode);
     loadSaved();
+    loadDuo();
     applyTheme();
     applyLanguage(prefs.lang);
     applyTacticsLinks();
@@ -1967,7 +2390,7 @@
     renderHome();
     showScreen('homeScreen');
     setTimeout(() => { try { Engine.start(); } catch (e) {} }, 1200);     // warm the engine up while the menu is shown
-    window.__cvb = { get G() { return G; }, get stats() { return stats; }, get prefs() { return prefs; }, get saved() { return saved; }, get profile() { return profile; }, saveStats, get rv() { return rv; }, board: () => board, scoreGame, viewTo, exitView, openReview, startNewGame, endGame, applyTacticsLinks, tacticsUrl, refresh: () => updatePlayUI() };
+    window.__cvb = { get G() { return G; }, get stats() { return stats; }, get prefs() { return prefs; }, get saved() { return saved; }, get profile() { return profile; }, saveStats, get rv() { return rv; }, get D() { return D; }, duoBoard: () => duoBoard, duoApply, duoEnd, board: () => board, scoreGame, viewTo, exitView, openReview, startNewGame, endGame, applyTacticsLinks, tacticsUrl, refresh: () => updatePlayUI() };
   }
 
   document.addEventListener('DOMContentLoaded', init);

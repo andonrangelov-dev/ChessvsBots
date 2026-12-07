@@ -555,6 +555,36 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
 .rmCard button[hidden]{display:none}
 .removeAdsBtn{display:block;width:100%;background:var(--accent);color:#fff;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;margin-bottom:12px;text-align:center;font-family:inherit}
 .removeAdsBtn:disabled{opacity:.6}
+/* ── two players on one device ── */
+.duoIntro{color:var(--muted);font-size:14px;line-height:1.45;margin:-6px 0 14px}
+.duoNames{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.duoNameRow{display:flex;align-items:center;gap:10px}
+.duoIco{flex:none}.duoIco svg{width:46px;height:46px;display:block;border-radius:10px}
+.duoSwapRow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.duoChips{margin-bottom:12px}
+.duoSeatNote{font-size:13px;color:var(--muted);line-height:1.4;margin:6px 0 14px;min-height:18px}
+#duoClockNote{margin-top:-4px}
+.duoPanel{max-width:520px;margin:6px auto;background:var(--panel);border:1px solid var(--panel-border);border-radius:16px;padding:8px 10px 9px;transition:box-shadow .2s,border-color .2s}
+.duoPanel.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.duoPanel.ask{border-color:var(--medium);box-shadow:inset 0 0 0 1px var(--medium)}
+#duoScreen.face .duoPanel.top{transform:rotate(180deg)}
+.duoHead{display:flex;align-items:center;gap:6px}
+.duoHead .colDot{margin-right:2px}
+.duoInfo{flex:1;min-width:0}
+.duoClock{flex:none;font-variant-numeric:tabular-nums;font-size:22px;font-weight:800;line-height:1.2;padding:5px 10px;border-radius:10px;background:var(--btn2);min-width:86px;text-align:center}
+.duoClock.run{background:var(--accent);color:#fff}
+.duoClock.low{color:#ef5b5b}.duoClock.run.low{background:#d94b4b;color:#fff}
+.duoStatus{font-size:13.5px;font-weight:600;color:var(--muted);min-height:20px;margin:3px 0 6px}
+.duoPanel.on .duoStatus{color:var(--ink)}
+.duoStatus.warn,.duoPanel.on .duoStatus.warn{color:var(--medium)}
+.duoBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.duoBtns.two{grid-template-columns:1fr 1fr}
+.duoAct{background:var(--btn2);border-radius:12px;padding:9px 2px;font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--ink);min-height:40px}
+.duoAct .ci{font-size:17px;line-height:1}
+.duoAct.ok{background:var(--accent);color:#fff}
+.duoAct.danger{background:#d94b4b;color:#fff}
+#duoScreen .boardOuter{margin:4px auto}
+@media(max-height:740px){.duoPanel{padding:6px 9px 7px;margin:4px auto}.duoStatus{min-height:16px;margin:1px 0 4px;font-size:12.5px}.duoAct{min-height:34px;padding:6px 2px}.duoClock{font-size:19px;padding:3px 8px}}
 </style>
 </head>
 <body>
@@ -574,6 +604,8 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   <div class="homeButtons">
     <button class="bigbtn primary" id="continueBtn" style="display:none"></button>
     <button class="bigbtn primary" id="playBtn" data-i18n="playBots">♞ Play vs Bots</button>
+  <button class="bigbtn primary" id="duoContinueBtn" style="display:none"></button>
+  <button class="bigbtn soft" id="duoBtn" data-i18n="twoPlayers">👥 Two players</button>
     <button class="bigbtn soft" id="statsBtn"><svg class="btnIco" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="14" width="3.6" height="6.5" rx=".8" fill="#fff"/><rect x="9.2" y="10.5" width="3.6" height="10" rx=".8" fill="#fff"/><rect x="14.9" y="13" width="3.6" height="7.5" rx=".8" fill="#fff"/><path d="M4.5 9 9.5 5.5 14 8l5-4" stroke="#6cc4ff" stroke-width="2"/></svg><span data-i18n="statsTitle">Profile &amp; statistics</span></button>
     <button class="bigbtn dark" id="analyseHomeBtn" data-i18n="analyseAGame">Analyse a game</button>
     <div class="homeRow">
@@ -645,6 +677,54 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   <button class="bigbtn primary" id="startGameBtn" data-i18n="startGame">Start game</button>
 </div>
 
+<!-- TWO PLAYERS: SETUP -->
+<div class="screen" id="duoSetupScreen">
+  <div class="topbar">
+    <button class="back" id="duoSetupBack">‹</button>
+    <h2 data-i18n="duoTitle">Two players</h2>
+  </div>
+  <div class="duoIntro" data-i18n="duoIntro">Two people, one device.</div>
+  <div class="duoNames">
+    <div class="duoNameRow"><div class="duoIco" id="duoIcoW"></div><input class="profInput" id="duoNameW" maxlength="20" autocomplete="off" spellcheck="false" data-title-i18n="white" aria-label="White"></div>
+    <div class="duoNameRow"><div class="duoIco" id="duoIcoB"></div><input class="profInput" id="duoNameB" maxlength="20" autocomplete="off" spellcheck="false" data-title-i18n="black" aria-label="Black"></div>
+  </div>
+  <div class="duoSwapRow">
+    <button class="chip" id="duoSwap" type="button" data-i18n="duoSwap">⇄ Swap colours</button>
+    <button class="chip" id="duoRandom" type="button" data-i18n="duoRandom">🎲 Random colours</button>
+  </div>
+  <div class="subLabel" data-i18n="duoClockLbl">Time per player</div>
+  <div class="chipRow duoChips" id="duoMinutes"></div>
+  <div id="duoBonusWrap">
+    <div class="subLabel" data-i18n="duoBonusLbl">Bonus per move</div>
+    <div class="chipRow duoChips" id="duoBonus"></div>
+  </div>
+  <div class="duoSeatNote" id="duoClockNote" data-i18n="duoClockNote">The clocks start after both players have made their first move.</div>
+  <div class="subLabel" data-i18n="duoSeatLbl">Seating</div>
+  <div class="seg" id="duoSeat">
+    <button type="button" data-seat="face" data-i18n="duoFace">Face to face</button>
+    <button type="button" data-seat="pass" data-i18n="duoPass">Pass the phone</button>
+  </div>
+  <div class="duoSeatNote" id="duoSeatNote"></div>
+  <button class="bigbtn primary" id="duoStartBtn" data-i18n="startGame">Start game</button>
+</div>
+
+<!-- TWO PLAYERS: GAME -->
+<div class="screen" id="duoScreen">
+  <div class="playTop">
+    <button class="back" id="duoBack">‹</button>
+    <div class="playTopMid">
+      <div class="playTitle" id="duoTitle"></div>
+      <div class="playNum" id="duoSub"></div>
+    </div>
+  </div>
+  <div class="duoPanel top" id="duoTop"></div>
+  <div class="boardOuter" id="duoBoardOuter">
+    <svg class="boardSvg" id="duoBoardSvg" viewBox="0 0 8 8" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+  <div class="duoPanel bot" id="duoBot"></div>
+  <div class="moveStrip" id="duoMoves"></div>
+</div>
+
 <!-- PLAY -->
 <div class="screen" id="playScreen">
   <div class="playTop">
@@ -692,7 +772,7 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   <div class="topbar">
     <button class="back" id="reviewBack">‹</button>
     <h2 data-i18n="reviewTitle">Game review</h2>
-    <small class="revBuild" aria-label="Version 1.0.18">v1.0.18</small>
+    <small class="revBuild" aria-label="Version 1.0.19">v1.0.19</small>
   </div>
   <div id="reviewProgress" class="revProg" style="display:none">
     <div class="revProgText" id="revProgText"></div>
@@ -898,20 +978,20 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
 
 <div class="toast" id="toast"></div>
 
-<script src="chess.min.js?v=1018"></script>
-<script src="privacy-config.js?v=1018"></script>
-<script src="i18n.js?v=1018"></script>
-<script src="pieces-extra.js?v=1018"></script>
-<script src="chess-core.js?v=1018"></script>
-<script src="engine.js?v=1018"></script>
-<script src="avatars.js?v=1018"></script>
-<script src="bots.js?v=1018"></script>
-<script src="native-services.bundle.js?v=1018"></script>
-<script src="accuracy.js?v=1018"></script>
-<script src="review-classification.js?v=1018"></script>
-<script src="review-arrows.js?v=1018"></script>
-<script src="review-clocks.js?v=1018"></script>
-<script src="game.js?v=1018"></script>
+<script src="chess.min.js?v=1019"></script>
+<script src="privacy-config.js?v=1019"></script>
+<script src="i18n.js?v=1019"></script>
+<script src="pieces-extra.js?v=1019"></script>
+<script src="chess-core.js?v=1019"></script>
+<script src="engine.js?v=1019"></script>
+<script src="avatars.js?v=1019"></script>
+<script src="bots.js?v=1019"></script>
+<script src="native-services.bundle.js?v=1019"></script>
+<script src="accuracy.js?v=1019"></script>
+<script src="review-classification.js?v=1019"></script>
+<script src="review-arrows.js?v=1019"></script>
+<script src="review-clocks.js?v=1019"></script>
+<script src="game.js?v=1019"></script>
 <script>if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let refreshed = false;

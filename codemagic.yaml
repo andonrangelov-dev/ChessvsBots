@@ -168,6 +168,14 @@ workflows:
                   dest = res / folder.name; dest.mkdir(parents=True, exist_ok=True)
                   for f in folder.iterdir():
                       shutil.copy(f, dest / f.name)
+          # Capacitor's template paints the adaptive background white (@color/ic_launcher_background): make it the icon's dark blue,
+          # and check that the launcher really uses the full-size picture layer
+          (res / 'values' / 'ic_launcher_background.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B1633</color>\n</resources>\n')
+          for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
+              x = (res / 'mipmap-anydpi-v26' / name).read_text()
+              if '@mipmap/ic_launcher_background' not in x: raise SystemExit('adaptive icon not installed: ' + name)
+          for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+              if not (res / ('mipmap-' + d) / 'ic_launcher_background.png').exists(): raise SystemExit('missing adaptive background ' + d)
           print('Android: adaptive launcher icon installed')
           # AdMob app id (Google sample id for test builds) + permissions for ads and Google Play Billing
           sample = 'ca-app-pub-3940256099942544~3347511713'

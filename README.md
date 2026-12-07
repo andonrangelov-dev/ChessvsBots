@@ -17,7 +17,8 @@ Offline chess against 40 bot characters from 40 countries (about 250 to 2800 Elo
 - Up to 5 players on one device: a swipeable carousel on the profile screen; each player has a name, country, picture (a plain outline of a person until one is chosen), rating, statistics and game in progress. The first player keeps the old storage keys, so older installations migrate without losing anything.
 - Player rating (start 800, Elo-like) that grows with wins; hints/undo halve the gain.
 - Board themes, piece sets, coordinates, flip board, dark/light mode, sound + vibration.
-- 8 languages: EN, DE, FR, ES, IT, PT-BR, NL, BG.
+- 14 languages: EN, DE, FR, ES, IT, PT-BR, NL, BG, JA, KO, ZH-TW, RU, PL, TR.
+Two players on one device (v1.0.19): names for White and Black, optional clock (1–60 min + bonus per move), face to face (top panel turned towards the other player) or passing the phone (the board turns). No hints; take-back and draw offers must be accepted on the other player's panel, resign is confirmed on the own panel. Lost on time = draw if the opponent cannot mate. The finished game can be reviewed like an imported PGN.
 - **No ads, no purchases, no tracking.** Buttons on the home screen and in Settings, plus context-aware suggestions after a game and in the review, open the puzzle game Chess Tactics Gym (`window.TACTICS_URL` in `www/privacy-config.js`). Every page has Home / Settings / Full view buttons; the layout adapts to iPad and large screens (bigger board, side-by-side layout in landscape). The home-screen board shows the last game with its last move.
 
 ## Layout
@@ -39,7 +40,9 @@ Local web test: serve `www/` over HTTP (a Worker and WASM need http, not file://
 
 Bundle ID `com.chessvsbots.app`.
 
-## Changes in 1.0.18
+## Changes in 1.0.19
+Two players on one device (www/game.js, "Two players" section; tests in scripts/test-duo.mjs). Six more languages (Japanese, Korean, Traditional Chinese, Russian, Polish, Turkish): 14 in total, checked by npm run i18n:check. Android: the build checks that the full-size adaptive launcher icon is installed and paints the template's fallback background dark instead of white. Details: CHANGES_V119_BG.md.
+Changes in 1.0.18
 - Built on v1.0.17 from the website (PGN clocks in Game Review via `www/review-clocks.js`, arrow colour always matches the visible label, no duplicate arrows, build label and `?v=` script cache keys), which was not yet on GitHub; `npm run test:clocks` added.
 - **Chess Tactics Gym funnel:** one small, context-aware suggestion on the game-over card (after a loss or a 3-star win) and a card in Game Review when the player made mistakes/blunders. Every link carries a campaign name (`cvb_home`, `cvb_settings`, `cvb_gameover`, `cvb_review`); set `TACTICS_PT` in `www/privacy-config.js` to get App Store campaign links (App Analytics, no data collected by this app).
 - **In-app App Store page (iOS):** local Capacitor plugin `native-plugins/store-sheet` (SKStoreProductViewController), falls back to the normal link. `TACTICS_URL_ANDROID` for a future Android build (buttons hidden on Android while empty).

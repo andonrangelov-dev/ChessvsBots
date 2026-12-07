@@ -1,7 +1,7 @@
 {
   "name": "chess-vs-bots",
   "private": true,
-  "version": "1.0.18",
+  "version": "1.0.19",
   "description": "Chess vs Bots - offline chess against 40 bots and 5 legends (Stockfish WASM), Capacitor 8. No ads, no purchases. GPL v3.",
   "scripts": {
     "ios:prepare": "node scripts/setup-native.mjs",
@@ -17,7 +17,8 @@
     "test:engine": "node scripts/test-engine.mjs",
     "test:review": "node scripts/test-review-classification.mjs",
     "test:arrows": "node scripts/test-review-arrows.mjs",
-    "test:clocks": "node scripts/test-review-clocks.mjs"
+    "test:clocks": "node scripts/test-review-clocks.mjs",
+    "test:duo": "node scripts/test-duo.mjs"
   },
   "dependencies": {
     "@capacitor/core": "8.5.3",

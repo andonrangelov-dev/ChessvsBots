@@ -10,7 +10,7 @@ const langs = W.CHESS_LANGS;
 const nav = langs.map(l => `<a href="#${l.code}">${l.flag} ${esc(l.name)}</a>`).join(' ');
 const secs = langs.map(l => {
   const d = W.CHESS_I18N[l.code];
-  return `<section id="${l.code}" lang="${l.code === 'pt' ? 'pt-BR' : l.code}"><h2>${esc(d.privacyPolicy)} — Chess vs Bots</h2><p class="upd">${esc(d.privacyUpdated)}</p>` +
+  return `<section id="${l.code}" lang="${l.code === 'pt' ? 'pt-BR' : l.code === 'zh' ? 'zh-TW' : l.code}"><h2>${esc(d.privacyPolicy)} — Chess vs Bots</h2><p class="upd">${esc(d.privacyUpdated)}</p>` +
     // the Android (Google Play) ads section follows the iPhone/iPad "no ads" section
     [...d.priv.slice(0, 3), d.privAdsAndroid, ...d.priv.slice(3)].map(([h, p]) => `<h3>${esc(h)}</h3><p>${esc(p).replace('{email}', esc(W.PRIVACY_EMAIL))}</p>`).join('') + '</section>';
 }).join('\n');
