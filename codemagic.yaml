@@ -12,7 +12,7 @@ workflows:
   chess-testflight:
     name: Chess vs Bots - iOS TestFlight
     instance_type: mac_mini_m2
-    max_build_duration: 90
+    max_build_duration: 25
     integrations:
       app_store_connect: Codemagic Hashi Bridges
     environment:
@@ -64,7 +64,7 @@ workflows:
   chess-appstore-production:
     name: Chess vs Bots - App Store Production IPA
     instance_type: mac_mini_m2
-    max_build_duration: 90
+    max_build_duration: 25
     integrations:
       app_store_connect: Codemagic Hashi Bridges
     environment:
@@ -118,7 +118,7 @@ workflows:
   chess-android-release:
     name: Chess vs Bots - Google Play (AAB, test ads + Remove Ads)
     instance_type: linux_x2
-    max_build_duration: 60
+    max_build_duration: 15
     environment:
       android_signing:
         - hashi_upload_keystore
