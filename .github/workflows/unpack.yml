@@ -1,7 +1,7 @@
 name: Unpack project bundle
 on:
   push:
-    paths: ['bundle.b64']
+    paths: ['*.b64']
   workflow_dispatch:
 permissions:
   contents: write
@@ -10,11 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack bundle.b64 into the repository
+      - name: Unpack every *.b64 bundle in the repository root
         run: |
-          if [ ! -f bundle.b64 ]; then echo "no bundle"; exit 0; fi
-          base64 -d bundle.b64 | tar -xz
-          git rm -q bundle.b64
+          shopt -s nullglob
+          files=( *.b64 )
+          if [ ${#files[@]} -eq 0 ]; then echo "no bundle"; exit 0; fi
+          for f in "${files[@]}"; do
+            echo "unpacking $f"
+            base64 -d "$f" | tar -xz
+            git rm -q -- "$f"
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add -A
