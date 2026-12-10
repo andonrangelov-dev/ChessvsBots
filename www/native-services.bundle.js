@@ -634,6 +634,23 @@
     }
   });
 
+  // node_modules/@capacitor-community/in-app-review/dist/esm/web.js
+  var web_exports3 = {};
+  __export(web_exports3, {
+    InAppReviewWeb: () => InAppReviewWeb
+  });
+  var InAppReviewWeb;
+  var init_web3 = __esm({
+    "node_modules/@capacitor-community/in-app-review/dist/esm/web.js"() {
+      init_dist();
+      InAppReviewWeb = class extends WebPlugin {
+        async requestReview() {
+          throw this.unimplemented("Not implemented on web.");
+        }
+      };
+    }
+  });
+
   // src/native-services.js
   init_dist();
 
@@ -668,6 +685,12 @@
   init_dist();
   var Share = registerPlugin("Share", {
     web: () => Promise.resolve().then(() => (init_web2(), web_exports2)).then((m) => new m.ShareWeb())
+  });
+
+  // node_modules/@capacitor-community/in-app-review/dist/esm/index.js
+  init_dist();
+  var InAppReview = registerPlugin("InAppReview", {
+    web: () => Promise.resolve().then(() => (init_web3(), web_exports3)).then((m) => new m.InAppReviewWeb())
   });
 
   // src/native-services.js
@@ -716,7 +739,17 @@
       return false;
     }
   }
-  window.ChessNative = { share, isNative, platform, vibrate, setStatusBarStyle, openStore };
+  async function requestReview() {
+    if (!isNative) return false;
+    try {
+      if (typeof InAppReview === "undefined" || !InAppReview) return false;
+      await InAppReview.requestReview();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  window.ChessNative = { share, isNative, platform, vibrate, setStatusBarStyle, openStore, requestReview };
 })();
 /*! Bundled license information:
 

@@ -28,6 +28,7 @@ const browser = await chromium.launch();
 let passed = 0; const ok = n => { passed++; console.log('  ok -', n); };
 async function newPage(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, deviceScaleFactor: opts.dpr || 1, locale: opts.locale || 'en-US', colorScheme: opts.scheme || 'dark' });
+  if (!opts.tour) await ctx.addInitScript(() => { try { localStorage.setItem('chessvsbots_tourDone', 'true'); } catch (_) {} });
   const page = await ctx.newPage(); page.errors = [];
   page.on('pageerror', e => page.errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') page.errors.push('console: ' + m.text()); });

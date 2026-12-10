@@ -9,6 +9,7 @@ import { NativePurchases, PURCHASE_TYPE } from '@capgo/native-purchases';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
+import { InAppReview } from '@capacitor-community/in-app-review';
 
 const PRODUCT_ID = __CVB_PRODUCT_ID__;
 // Google demo units are injected only into test builds, so a production bundle never contains them.
@@ -325,6 +326,13 @@ async function initialize() {
   void refreshStore();
 }
 
+// StoreKit / Google Play In-App Review. The operating system decides whether the dialog is shown (quota), so callers
+// use it only at a few milestones; it never throws.
+async function requestReview() {
+  if (!isNative) return false;
+  try { if (typeof InAppReview === 'undefined' || !InAppReview) return false; await InAppReview.requestReview(); return true; } catch (_) { return false; }
+}
+
 // Opens the native share sheet (title/text/url). Rejects if the user cancels - caller ignores that.
 async function share(payload) {
   if (!isNative) throw new Error('share unavailable');
@@ -333,6 +341,7 @@ async function share(payload) {
 
 window.ChessNative = {
   share,
+  requestReview,
   platform,
   openStore: async () => false,          // the in-app App Store sheet exists only on iOS
   isNative,

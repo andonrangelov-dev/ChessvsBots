@@ -37,6 +37,7 @@ const ok = (name) => { passed++; console.log('  ok -', name); };
 async function newPage(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, deviceScaleFactor: 1, locale: opts.locale || 'en-US' });
   if (opts.native) await ctx.addInitScript(opts.native);
+  if (!opts.tour) await ctx.addInitScript(() => { try { localStorage.setItem('chessvsbots_tourDone', 'true'); } catch (_) {} });
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', e => page.errors.push('pageerror: ' + e.message));
@@ -1111,6 +1112,45 @@ try {
     assert.deepEqual(page.errors.filter(e => !/Failed to load resource/.test(e)), []);
     await page.context().close();
     ok('storage: 1000 games per player (ten times more than before) fit; the stored analyses of the oldest games are dropped first');
+  }
+
+  // ── 24. v1.0.20: first-start quick tour, share / rate / feedback rows ──
+  {
+    const page = await newPage({ tour: true });
+    await page.goto(URL_); await page.waitForTimeout(900);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tourOverlay')).display), 'flex', 'the tour opens on the first start');
+    const titles = [];
+    for (let i = 0; i < 4; i++) { titles.push(await page.textContent('#tourTitle')); await page.click('#tourNext'); await page.waitForTimeout(80); }
+    assert.equal(new Set(titles).size, 4, 'four different tour cards');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tourOverlay')).display), 'none', 'the last card closes the tour');
+    assert.equal(await page.evaluate(() => localStorage.getItem('chessvsbots_tourDone')), 'true');
+    await page.reload(); await page.waitForTimeout(900);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tourOverlay')).display), 'none', 'not shown again');
+    // reopen from Settings, Skip closes it
+    await page.click('#settBtn'); await page.waitForTimeout(150);
+    await page.click('#tourBtn'); await page.waitForTimeout(80);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tourOverlay')).display), 'flex', 'Settings → Quick tour reopens it');
+    await page.click('#tourSkip'); await page.waitForTimeout(80);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tourOverlay')).display), 'none', 'Skip closes it');
+    // share without a share sheet: the store link is copied
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.evaluate(() => { try { delete navigator.share; } catch (_) {} navigator.share = undefined; });
+    await page.evaluate(() => __cvb.shareApp());
+    await page.waitForTimeout(150);
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(/play\.google\.com\/store\/apps\/details\?id=com\.chessvsbots\.app/.test(clip), 'shared text contains the store link: ' + clip);
+    assert.ok(/Link copied/.test(await page.textContent('#toast')), 'toast after copying');
+    // rate / feedback create the right links (captured, not followed)
+    const links = await page.evaluate(() => { const got = []; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { got.push(this.href); }; document.getElementById('rateAppBtn').click(); document.getElementById('feedbackBtn').click(); HTMLAnchorElement.prototype.click = orig; return got; });
+    assert.ok(/play\.google\.com\/store\/apps\/details\?id=com\.chessvsbots\.app/.test(links[0]), 'rate link: ' + links[0]);
+    assert.ok(/^mailto:andonrangelov@gmail\.com\?subject=/.test(links[1]) && /v1\.0\.20/.test(decodeURIComponent(links[1])), 'feedback mailto: ' + links[1]);
+    // in-app review: only on native, at the milestones, never after a loss
+    const asks = await page.evaluate(() => { localStorage.removeItem('chessvsbots_reviewAsked'); let n = 0; window.ChessNative = Object.assign({}, window.ChessNative, { isNative: true, platform: 'android', requestReview: async () => { n++; } }); const st = __cvb.stats; st.games = 4; __cvb.maybeAskReview('w'); st.games = 5; __cvb.maybeAskReview('l'); const a = localStorage.getItem('chessvsbots_reviewAsked'); __cvb.maybeAskReview('w'); const b = localStorage.getItem('chessvsbots_reviewAsked'); __cvb.maybeAskReview('w'); return { a, b, c: localStorage.getItem('chessvsbots_reviewAsked') }; });
+    assert.equal(asks.a, null, 'no request before 5 games or after a loss'); assert.equal(asks.b, '5'); assert.equal(asks.c, '5', 'asked once per milestone');
+    assert.deepEqual(page.errors.filter(e => !/Failed to load resource/.test(e)), []);
+    await shot(page, '24-tour');
+    await page.context().close();
+    ok('v1.0.20: first-start quick tour (4 cards, Skip, reopen from Settings), share link fallback, rate and feedback links, in-app review milestones');
   }
 
   console.log(`\nALL WEB TESTS PASSED (${passed} groups)`);

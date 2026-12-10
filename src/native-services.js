@@ -5,6 +5,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
+import { InAppReview } from '@capacitor-community/in-app-review';
 
 const isNative = Capacitor.isNativePlatform();
 const platform = Capacitor.getPlatform ? Capacitor.getPlatform() : (isNative ? 'ios' : 'web');
@@ -42,4 +43,11 @@ async function openStore(opts) {
   } catch (_) { return false; }
 }
 
-window.ChessNative = { share, isNative, platform, vibrate, setStatusBarStyle, openStore };
+// StoreKit / Google Play In-App Review. The operating system decides whether the dialog is shown (quota), so callers
+// use it only at a few milestones; it never throws.
+async function requestReview() {
+  if (!isNative) return false;
+  try { if (typeof InAppReview === 'undefined' || !InAppReview) return false; await InAppReview.requestReview(); return true; } catch (_) { return false; }
+}
+
+window.ChessNative = { share, isNative, platform, vibrate, setStatusBarStyle, openStore, requestReview };

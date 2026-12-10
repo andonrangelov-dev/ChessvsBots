@@ -322,6 +322,86 @@
     setTimeout(() => t.classList.remove('show'), ms || 2200);
   }
 
+  // ── Share the app, rate it, send feedback, quick tour (v1.0.20) ──────────
+  const APP_VERSION = '1.0.20';
+  const IOS_APP_ID = '6833965311';
+  const ANDROID_PKG = 'com.chessvsbots.app';
+  const FEEDBACK_EMAIL = window.PRIVACY_EMAIL || 'andonrangelov@gmail.com';
+  const REVIEW_AT = [5, 20, 60];            // automatic in-app review request after this many finished games (never after a loss)
+  function appPlatform() {
+    const N = window.ChessNative;
+    if (N && N.isNative && N.platform) return N.platform;
+    return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || '') ? 'ios-web' : 'web';
+  }
+  function storeUrl() {
+    return /^ios/.test(appPlatform()) ? 'https://apps.apple.com/app/id' + IOS_APP_ID : 'https://play.google.com/store/apps/details?id=' + ANDROID_PKG;
+  }
+  function openExternal(url, sameWindow) {
+    const a = document.createElement('a'); a.href = url; if (!sameWindow) { a.target = '_blank'; a.rel = 'noopener'; }
+    a.className = 'extLinkTmp'; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function copyText(txt) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); return true; } } catch (_) {}
+    try {
+      const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const okc = document.execCommand('copy'); ta.remove(); return okc;
+    } catch (_) { return false; }
+  }
+  async function shareApp() {
+    soundClick();
+    const title = 'Chess vs Bots', text = tt('shareAppText'), url = storeUrl();
+    const N = window.ChessNative;
+    if (N && N.isNative && N.share) { try { await N.share({ title, text, url }); } catch (_) {} return; }   // a cancelled share sheet is fine
+    if (navigator.share) {
+      try { await navigator.share({ title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    if (await copyText(text + ' ' + url)) showToast(tt('linkCopied'));
+  }
+  function rateApp() {
+    soundClick();
+    storageSet('reviewAsked', 999);         // the player chose to rate: no automatic request any more
+    const p = appPlatform();
+    openExternal(/^ios/.test(p) ? 'https://apps.apple.com/app/id' + IOS_APP_ID + '?action=write-review' : storeUrl());
+  }
+  // Google Play In-App Review / StoreKit: the system decides whether the dialog appears (quota), so this is only
+  // called automatically at a few milestones and never after a lost game. The button above always opens the store page.
+  function maybeAskReview(res) {
+    const N = window.ChessNative;
+    if (!N || !N.isNative || typeof N.requestReview !== 'function' || res === 'l') return;
+    const asked = storageGet('reviewAsked', 0);
+    const next = REVIEW_AT.find(n => n > asked);
+    if (!next || stats.games < next) return;
+    storageSet('reviewAsked', next);
+    setTimeout(() => { try { Promise.resolve(N.requestReview()).catch(() => {}); } catch (_) {} }, 1800);
+  }
+  function sendFeedback() {
+    soundClick();
+    const info = 'Chess vs Bots v' + APP_VERSION + ' · ' + appPlatform() + ' · ' + (prefs.lang || 'en');
+    const body = tt('feedbackBody') + '\n\n\n---\n' + info;
+    openExternal('mailto:' + FEEDBACK_EMAIL + '?subject=' + encodeURIComponent(tt('feedbackSubject')) + '&body=' + encodeURIComponent(body), true);
+  }
+  const TOUR = [
+    { icon: '🤖', t: 'tour1Title', x: 'tour1Text' },
+    { icon: '♟️', t: 'tour2Title', x: 'tour2Text' },
+    { icon: '📈', t: 'tour3Title', x: 'tour3Text' },
+    { icon: '👥', t: 'tour4Title', x: 'tour4Text' },
+  ];
+  let tourStep = 0;
+  function renderTour() {
+    const s = TOUR[tourStep];
+    $('tourIcon').textContent = s.icon;
+    $('tourTitle').textContent = tt(s.t);
+    $('tourText').textContent = tt(s.x);
+    $('tourDots').innerHTML = TOUR.map((_, i) => '<i' + (i === tourStep ? ' class="on"' : '') + '></i>').join('');
+    const last = tourStep === TOUR.length - 1;
+    $('tourNext').textContent = tt(last ? 'tourDone' : 'tourNext');
+    $('tourSkip').style.display = last ? 'none' : '';
+  }
+  function openTour() { tourStep = 0; renderTour(); $('tourOverlay').style.display = 'flex'; }
+  function closeTour() { $('tourOverlay').style.display = 'none'; storageSet('tourDone', true); }
+  function tourIsOpen() { const o = $('tourOverlay'); return !!o && o.style.display === 'flex'; }
+
   // ── Dialogs ──────────────────────────────────────────────────────────────
   function confirmDialog(title, text, yesLabel, onYes) {
     $('confirmTitle').textContent = title;
@@ -1041,6 +1121,7 @@
     tacticsCtaGameOver(rec, bot);
     $('gameOverlay').style.display = 'flex';
     if (rec.res === 'w') { soundWin(); doVibrate(120); } else if (rec.res === 'l') { soundLose(); doVibrate(250); } else { soundDraw(); doVibrate(100); }
+    maybeAskReview(rec.res);
   }
 
   // ── Review (analysis after the game) ─────────────────────────────────────
@@ -2346,6 +2427,16 @@
     });
     $('privBack').addEventListener('click', () => backTo('settingsScreen'));
     $('aboutBtn').addEventListener('click', () => { aboutFrom = 'settingsScreen'; showScreen('aboutScreen'); });
+    $('tourBtn').addEventListener('click', () => { soundClick(); openTour(); });
+    $('rateAppBtn').addEventListener('click', rateApp);
+    $('shareAppBtn').addEventListener('click', shareApp);
+    $('feedbackBtn').addEventListener('click', sendFeedback);
+    $('aboutRateBtn').addEventListener('click', rateApp);
+    $('aboutShareBtn').addEventListener('click', shareApp);
+    $('aboutFeedbackBtn').addEventListener('click', sendFeedback);
+    $('tourNext').addEventListener('click', () => { soundClick(); if (tourStep < TOUR.length - 1) { tourStep++; renderTour(); } else closeTour(); });
+    $('tourSkip').addEventListener('click', () => { soundClick(); closeTour(); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && tourIsOpen()) closeTour(); });
     $('aboutBack').addEventListener('click', () => backTo(aboutFrom));
     $('aboutPrivBtn').addEventListener('click', () => showScreen('privacyScreen'));
     $('statsBack').addEventListener('click', () => backTo('homeScreen'));
@@ -2389,8 +2480,10 @@
     initAds();
     renderHome();
     showScreen('homeScreen');
+    // first start: a short tour (4 cards, can be skipped; reopen it from Settings → Quick tour)
+    if (!storageGet('tourDone', false) && !stats.games) setTimeout(() => { if (!storageGet('tourDone', false)) openTour(); }, 500);
     setTimeout(() => { try { Engine.start(); } catch (e) {} }, 1200);     // warm the engine up while the menu is shown
-    window.__cvb = { get G() { return G; }, get stats() { return stats; }, get prefs() { return prefs; }, get saved() { return saved; }, get profile() { return profile; }, saveStats, get rv() { return rv; }, get D() { return D; }, duoBoard: () => duoBoard, duoApply, duoEnd, board: () => board, scoreGame, viewTo, exitView, openReview, startNewGame, endGame, applyTacticsLinks, tacticsUrl, refresh: () => updatePlayUI() };
+    window.__cvb = { get G() { return G; }, get stats() { return stats; }, get prefs() { return prefs; }, get saved() { return saved; }, get profile() { return profile; }, saveStats, get rv() { return rv; }, get D() { return D; }, duoBoard: () => duoBoard, duoApply, duoEnd, board: () => board, scoreGame, viewTo, exitView, openReview, startNewGame, endGame, applyTacticsLinks, tacticsUrl, openTour, closeTour, shareApp, storeUrl, maybeAskReview, refresh: () => updatePlayUI() };
   }
 
   document.addEventListener('DOMContentLoaded', init);

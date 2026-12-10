@@ -369,6 +369,10 @@ img.flag{object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.28);background:#fff}
 .goRating{font-size:16px;font-weight:700;color:var(--accent2);min-height:22px;margin-bottom:12px}
 .goRating .up{color:var(--easy)}.goRating .down{color:var(--hard)}
 .goBtns{display:flex;flex-direction:column;gap:8px}
+.tourText{font-size:16px;line-height:1.45;margin:6px 0 12px}
+.tourDots{display:flex;justify-content:center;gap:7px;margin:0 0 14px}
+.tourDots i{width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.35}
+.tourDots i.on{opacity:1;background:var(--accent,#6cc4ff)}
 .goTactics{display:block;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--btn2);color:var(--text);font-size:14px;line-height:1.35;text-decoration:none;text-align:center}
 .goTactics b{color:var(--accent);white-space:nowrap}
 a.keyCard.ctaCard{display:flex;text-align:left;text-decoration:none;color:var(--text);border-color:var(--accent)}
@@ -772,7 +776,7 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   <div class="topbar">
     <button class="back" id="reviewBack">‹</button>
     <h2 data-i18n="reviewTitle">Game review</h2>
-    <small class="revBuild" aria-label="Version 1.0.19">v1.0.19</small>
+    <small class="revBuild" aria-label="Version 1.0.20">v1.0.20</small>
   </div>
   <div id="reviewProgress" class="revProg" style="display:none">
     <div class="revProgText" id="revProgText"></div>
@@ -847,6 +851,13 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
     <div class="settRow"><div class="label" data-i18n="vibration">Vibration</div><button class="toggle" id="vibToggle"></button></div>
     <div class="settRow"><div class="label" data-i18n="showLegal">Show legal moves</div><button class="toggle" id="legalToggle"></button></div>
     <div class="settRow"><div class="label" data-i18n="autoQueen">Always promote to queen</div><button class="toggle" id="autoQueenToggle"></button></div>
+  </div>
+
+  <div class="settGroup" id="moreGroup">
+    <button class="settRow linkRow" id="tourBtn"><span class="label" data-i18n="tourOpen">🧭 Quick tour</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="rateAppBtn"><span class="label" data-i18n="rateApp">⭐ Rate the app</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="shareAppBtn"><span class="label" data-i18n="shareApp">📤 Share the app</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="feedbackBtn"><span class="label" data-i18n="sendFeedback">✉️ Send feedback</span><span class="chev">›</span></button>
   </div>
 
   <div class="settGroup" id="privGroup">
@@ -941,6 +952,9 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   </div>
   <div class="aboutSection" style="padding-top:0">
     <button class="settRow linkRow" id="aboutPrivBtn"><span class="label" data-i18n="privacyPolicy">Privacy Policy</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="aboutRateBtn"><span class="label" data-i18n="rateApp">⭐ Rate the app</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="aboutShareBtn"><span class="label" data-i18n="shareApp">📤 Share the app</span><span class="chev">›</span></button>
+    <button class="settRow linkRow" id="aboutFeedbackBtn"><span class="label" data-i18n="sendFeedback">✉️ Send feedback</span><span class="chev">›</span></button>
   </div>
 </div>
 
@@ -976,22 +990,35 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   </div>
 </div>
 
+<div class="overlay center" id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <div class="modal gameCard tourCard">
+    <div class="goIcon tourIcon" id="tourIcon" aria-hidden="true"></div>
+    <h3 id="tourTitle"></h3>
+    <div class="goReason tourText" id="tourText"></div>
+    <div class="tourDots" id="tourDots" aria-hidden="true"></div>
+    <div class="goBtns">
+      <button class="bigbtn primary" id="tourNext" type="button" data-i18n="tourNext">Next</button>
+      <button class="bigbtn dark" id="tourSkip" type="button" data-i18n="tourSkip">Skip</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
-<script src="chess.min.js?v=1019"></script>
-<script src="privacy-config.js?v=1019"></script>
-<script src="i18n.js?v=1019"></script>
-<script src="pieces-extra.js?v=1019"></script>
-<script src="chess-core.js?v=1019"></script>
-<script src="engine.js?v=1019"></script>
-<script src="avatars.js?v=1019"></script>
-<script src="bots.js?v=1019"></script>
-<script src="native-services.bundle.js?v=1019"></script>
-<script src="accuracy.js?v=1019"></script>
-<script src="review-classification.js?v=1019"></script>
-<script src="review-arrows.js?v=1019"></script>
-<script src="review-clocks.js?v=1019"></script>
-<script src="game.js?v=1019"></script>
+<script src="chess.min.js?v=1020"></script>
+<script src="privacy-config.js?v=1020"></script>
+<script src="i18n.js?v=1020"></script>
+<script src="pieces-extra.js?v=1020"></script>
+<script src="chess-core.js?v=1020"></script>
+<script src="engine.js?v=1020"></script>
+<script src="avatars.js?v=1020"></script>
+<script src="bots.js?v=1020"></script>
+<script src="native-services.bundle.js?v=1020"></script>
+<script src="accuracy.js?v=1020"></script>
+<script src="review-classification.js?v=1020"></script>
+<script src="review-arrows.js?v=1020"></script>
+<script src="review-clocks.js?v=1020"></script>
+<script src="game.js?v=1020"></script>
 <script>if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let refreshed = false;
