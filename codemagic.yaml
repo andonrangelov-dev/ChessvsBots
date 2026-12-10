@@ -117,7 +117,7 @@ workflows:
 
   chess-android-release:
     name: Chess vs Bots - Google Play (AAB, test ads + Remove Ads)
-    instance_type: mac_mini_m2
+    instance_type: linux_x2
     max_build_duration: 60
     environment:
       android_signing:
@@ -157,10 +157,28 @@ workflows:
           import json, os, re, shutil, subprocess
           from pathlib import Path
           res = Path('android/app/src/main/res')
+          def _resize_icon(src, px, out):
+              try:
+                  from PIL import Image
+              except ImportError:
+                  import subprocess, sys, site
+                  for extra in ([], ['--break-system-packages']):
+                      if subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--user', 'pillow'] + extra).returncode == 0: break
+                  if site.getusersitepackages() not in sys.path: sys.path.append(site.getusersitepackages())
+                  try:
+                      from PIL import Image
+                  except ImportError:
+                      Image = None
+              if Image is not None:
+                  Image.open(src).convert('RGBA').resize((px, px), Image.LANCZOS).save(out); return
+              import shutil, subprocess
+              if shutil.which('convert'):
+                  subprocess.run(['convert', src, '-resize', '%dx%d' % (px, px), out], check=True); return
+              shutil.copyfile(src, out)
           for d, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
               folder = res / ('mipmap-' + d); folder.mkdir(parents=True, exist_ok=True)
               for name in ('ic_launcher.png', 'ic_launcher_round.png'):   # legacy icons (Android 7 and older)
-                  subprocess.run(['sips', '-z', str(px), str(px), 'assets/icon-only.png', '--out', str(folder / name)], check=True, capture_output=True)
+                  _resize_icon('assets/icon-only.png', px, str(folder / name))
           # full-bleed ADAPTIVE launcher icon for Android 8+ (no small icon on a white plate):
           # assets/android-adaptive = background layer (app icon + extended edges) + transparent foreground
           for folder in Path('assets/android-adaptive').iterdir():
