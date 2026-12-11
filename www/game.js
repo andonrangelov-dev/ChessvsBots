@@ -145,7 +145,7 @@
       const list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
       const codes = window.CHESS_LANGS.map(l => l.code);
       for (const raw of list) {
-        const c = String(raw || '').toLowerCase().split(/[-_]/)[0];
+        const c = (window.I26_code ? I26_code(raw) : String(raw || '').toLowerCase().split(/[-_]/)[0]);
         if (codes.includes(c)) return c;
       }
     } catch (e) {}
@@ -323,7 +323,7 @@
   }
 
   // ── Share the app, rate it, send feedback, quick tour (v1.0.20) ──────────
-  const APP_VERSION = '1.0.20';
+  const APP_VERSION = '1.0.21';
   const IOS_APP_ID = '6833965311';
   const ANDROID_PKG = 'com.chessvsbots.app';
   const FEEDBACK_EMAIL = window.PRIVACY_EMAIL || 'andonrangelov@gmail.com';

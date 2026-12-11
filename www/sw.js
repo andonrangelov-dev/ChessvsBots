@@ -1,11 +1,12 @@
 // Bump CACHE on every release so old cached files are dropped.
-const CACHE = 'chessvsbots-v22';
+const CACHE = 'chessvsbots-v23-l26';
 const ASSETS = [
   './',
   './index.html',
   './chess.min.js',
   './privacy-config.js',
   './i18n.js',
+  './i18n-v26.js',
   './pieces-extra.js',
   './engine.js',
   './avatars.js',

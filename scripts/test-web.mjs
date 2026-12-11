@@ -1143,7 +1143,7 @@ try {
     // rate / feedback create the right links (captured, not followed)
     const links = await page.evaluate(() => { const got = []; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { got.push(this.href); }; document.getElementById('rateAppBtn').click(); document.getElementById('feedbackBtn').click(); HTMLAnchorElement.prototype.click = orig; return got; });
     assert.ok(/play\.google\.com\/store\/apps\/details\?id=com\.chessvsbots\.app/.test(links[0]), 'rate link: ' + links[0]);
-    assert.ok(/^mailto:andonrangelov@gmail\.com\?subject=/.test(links[1]) && /v1\.0\.20/.test(decodeURIComponent(links[1])), 'feedback mailto: ' + links[1]);
+    assert.ok(/^mailto:andonrangelov@gmail\.com\?subject=/.test(links[1]) && /v1\.0\.21/.test(decodeURIComponent(links[1])), 'feedback mailto: ' + links[1]);
     // in-app review: only on native, at the milestones, never after a loss
     const asks = await page.evaluate(() => { localStorage.removeItem('chessvsbots_reviewAsked'); let n = 0; window.ChessNative = Object.assign({}, window.ChessNative, { isNative: true, platform: 'android', requestReview: async () => { n++; } }); const st = __cvb.stats; st.games = 4; __cvb.maybeAskReview('w'); st.games = 5; __cvb.maybeAskReview('l'); const a = localStorage.getItem('chessvsbots_reviewAsked'); __cvb.maybeAskReview('w'); const b = localStorage.getItem('chessvsbots_reviewAsked'); __cvb.maybeAskReview('w'); return { a, b, c: localStorage.getItem('chessvsbots_reviewAsked') }; });
     assert.equal(asks.a, null, 'no request before 5 games or after a loss'); assert.equal(asks.b, '5'); assert.equal(asks.c, '5', 'asked once per milestone');

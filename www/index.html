@@ -589,6 +589,9 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
 .duoAct.danger{background:#d94b4b;color:#fff}
 #duoScreen .boardOuter{margin:4px auto}
 @media(max-height:740px){.duoPanel{padding:6px 9px 7px;margin:4px auto}.duoStatus{min-height:16px;margin:1px 0 4px;font-size:12.5px}.duoAct{min-height:34px;padding:6px 2px}.duoClock{font-size:19px;padding:3px 8px}}
+/* 26 languages: long words must not push buttons off narrow screens */
+.btnrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.btnrow .bigbtn,.btnrow select{min-width:0;overflow:hidden;text-overflow:ellipsis}.homeSettBtn{min-width:0}.homeSettBtn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:400px){.seg button{padding:8px 7px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -776,7 +779,7 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
   <div class="topbar">
     <button class="back" id="reviewBack">‹</button>
     <h2 data-i18n="reviewTitle">Game review</h2>
-    <small class="revBuild" aria-label="Version 1.0.20">v1.0.20</small>
+    <small class="revBuild" aria-label="Version 1.0.21">v1.0.21</small>
   </div>
   <div id="reviewProgress" class="revProg" style="display:none">
     <div class="revProgText" id="revProgText"></div>
@@ -1005,20 +1008,21 @@ body.fullview #playScreen .boardOuter,body.fullview #reviewScreen .revBoardWrap{
 
 <div class="toast" id="toast"></div>
 
-<script src="chess.min.js?v=1020"></script>
-<script src="privacy-config.js?v=1020"></script>
-<script src="i18n.js?v=1020"></script>
-<script src="pieces-extra.js?v=1020"></script>
-<script src="chess-core.js?v=1020"></script>
-<script src="engine.js?v=1020"></script>
-<script src="avatars.js?v=1020"></script>
-<script src="bots.js?v=1020"></script>
-<script src="native-services.bundle.js?v=1020"></script>
-<script src="accuracy.js?v=1020"></script>
-<script src="review-classification.js?v=1020"></script>
-<script src="review-arrows.js?v=1020"></script>
-<script src="review-clocks.js?v=1020"></script>
-<script src="game.js?v=1020"></script>
+<script src="chess.min.js?v=1021"></script>
+<script src="privacy-config.js?v=1021"></script>
+<script src="i18n.js?v=1021"></script>
+<script src="i18n-v26.js?v=1021"></script>
+<script src="pieces-extra.js?v=1021"></script>
+<script src="chess-core.js?v=1021"></script>
+<script src="engine.js?v=1021"></script>
+<script src="avatars.js?v=1021"></script>
+<script src="bots.js?v=1021"></script>
+<script src="native-services.bundle.js?v=1021"></script>
+<script src="accuracy.js?v=1021"></script>
+<script src="review-classification.js?v=1021"></script>
+<script src="review-arrows.js?v=1021"></script>
+<script src="review-clocks.js?v=1021"></script>
+<script src="game.js?v=1021"></script>
 <script>if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let refreshed = false;
