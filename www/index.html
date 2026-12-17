@@ -213,9 +213,10 @@ svg.btnIco{width:24px;height:24px;border-radius:0}
 
 /* ── TOAST ── */
 .toast{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 80px);left:50%;
-  transform:translateX(-50%);background:var(--toast);color:var(--ink);
-  border-radius:12px;padding:10px 18px;font-size:14px;z-index:200;
-  opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  transform:translateX(-50%);background:var(--toast);color:#fff;
+  border-radius:12px;padding:10px 18px;font-size:14px;z-index:200;line-height:1.35;
+  opacity:0;transition:opacity .2s;pointer-events:none;white-space:normal;
+  width:max-content;max-width:min(88vw,440px);text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .toast.show{opacity:1}
 
 

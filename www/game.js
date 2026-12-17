@@ -319,7 +319,7 @@
     const t = $('toast');
     if (!t) return;
     t.textContent = msg; t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), ms || 2200);
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), ms || Math.min(6000, 2200 + Math.max(0, String(msg).length - 40) * 45));
   }
 
   // ── Share the app, rate it, send feedback, quick tour (v1.0.20) ──────────
