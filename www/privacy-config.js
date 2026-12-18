@@ -11,4 +11,4 @@ window.TACTICS_URL = 'https://apps.apple.com/app/chess-tactics-gym-train-chess/i
 window.TACTICS_PT = '';
 // Google Play link of Chess Tactics Gym for the future Android version (e.g. https://play.google.com/store/apps/details?id=...).
 // While empty, the puzzle buttons are hidden on Android (an App Store link would not open there).
-window.TACTICS_URL_ANDROID = '';
+window.TACTICS_URL_ANDROID = 'https://play.google.com/store/apps/details?id=com.chesstacticsgym.app';
