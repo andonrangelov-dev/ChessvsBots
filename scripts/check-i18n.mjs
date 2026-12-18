@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const ctx = { window: {} }; vm.createContext(ctx);
 vm.runInContext(readFileSync('www/i18n.js', 'utf8'), ctx);
+vm.runInContext(readFileSync('www/i18n-v26.js', 'utf8'), ctx);
 const I = ctx.window.CHESS_I18N, langs = ctx.window.CHESS_LANGS.map(l => l.code);
 const en = Object.keys(I.en);
 let bad = 0;
