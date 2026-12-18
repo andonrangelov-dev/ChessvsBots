@@ -323,7 +323,7 @@
   }
 
   // ── Share the app, rate it, send feedback, quick tour (v1.0.20) ──────────
-  const APP_VERSION = '1.0.21';
+  const APP_VERSION = '1.0.22';
   const IOS_APP_ID = '6833965311';
   const ANDROID_PKG = 'com.chessvsbots.app';
   const FEEDBACK_EMAIL = window.PRIVACY_EMAIL || 'andonrangelov@gmail.com';
@@ -2314,6 +2314,24 @@
 
   // ── Wire events ──────────────────────────────────────────────────────────
   function backTo(id) { soundClick(); showScreen(id); }
+  function handleBack() {
+    const shown = id => { const e = $(id); return !!e && e.style.display === 'flex'; };
+    if (tourIsOpen()) { closeTour(); return true; }
+    if ($('promoOverlay').classList.contains('show')) return true;          // a piece must be chosen
+    if (shown('confirmOverlay')) { closeConfirm(); return true; }
+    if (shown('gameOverlay')) {                                               // result card: back to the menu, never an ad
+      const duo = $('gameOverlay').dataset.mode === 'duo';
+      $('gameOverlay').style.display = 'none';
+      if (duo) { $('gameOverlay').dataset.mode = ''; }
+      renderHome(); showScreen('homeScreen'); return true;
+    }
+    if (document.body.classList.contains('fullview')) { toggleFullView(); return true; }
+    const cur = document.querySelector('.screen.active');
+    if (!cur || cur.id === 'homeScreen') return false;
+    const back = cur.querySelector('.topbar .back');
+    if (back && back.offsetParent !== null) { back.click(); return true; }
+    goHomeNav(); return true;
+  }
   function wireEvents() {
     $('langSel').addEventListener('change', e => { prefs.lang = e.target.value; savePrefs(); applyLanguage(prefs.lang); });
     $('continueBtn').addEventListener('click', () => { soundClick(); resumeGame(); });
@@ -2483,6 +2501,9 @@
     // first start: a short tour (4 cards, can be skipped; reopen it from Settings → Quick tour)
     if (!storageGet('tourDone', false) && !stats.games) setTimeout(() => { if (!storageGet('tourDone', false)) openTour(); }, 500);
     setTimeout(() => { try { Engine.start(); } catch (e) {} }, 1200);     // warm the engine up while the menu is shown
+    // Android system Back button / gesture (called by the native bridge): close the top dialog, leave full view or go one
+    // screen back. Returns false only on the main menu, so the app is then minimised as Android users expect.
+    window.__cvbHandleBack = handleBack;
     window.__cvb = { get G() { return G; }, get stats() { return stats; }, get prefs() { return prefs; }, get saved() { return saved; }, get profile() { return profile; }, saveStats, get rv() { return rv; }, get D() { return D; }, duoBoard: () => duoBoard, duoApply, duoEnd, board: () => board, scoreGame, viewTo, exitView, openReview, startNewGame, endGame, applyTacticsLinks, tacticsUrl, openTour, closeTour, shareApp, storeUrl, maybeAskReview, refresh: () => updatePlayUI() };
   }
 
