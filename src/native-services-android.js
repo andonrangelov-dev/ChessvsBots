@@ -10,6 +10,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Share } from '@capacitor/share';
 import { InAppReview } from '@capacitor-community/in-app-review';
+import { App } from '@capacitor/app';
 
 const PRODUCT_ID = __CVB_PRODUCT_ID__;
 // Google demo units are injected only into test builds, so a production bundle never contains them.
@@ -307,6 +308,21 @@ function setStatusBarStyle(dark) {
   if (!isNative) return;
   try { StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {}); } catch (_) {}
 }
+
+// Android Back button / gesture: the game closes a dialog or goes one screen back; on the main menu the app is minimised.
+let backRegistered = false;
+function registerBackButton() {
+  if (!isNative || platform !== 'android' || backRegistered) return;
+  backRegistered = true;
+  try {
+    App.addListener('backButton', () => {
+      let handled = false;
+      try { handled = typeof window.__cvbHandleBack === 'function' && window.__cvbHandleBack() === true; } catch (_) {}
+      if (!handled) App.minimizeApp().catch(() => App.exitApp());
+    }).catch(err => console.warn('ChessVsBots back button listener failed', describeError(err)));
+  } catch (err) { console.warn('ChessVsBots back button listener failed', describeError(err)); }
+}
+registerBackButton();
 
 async function initialize() {
   if (initialised) return;
