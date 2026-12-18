@@ -1,5 +1,5 @@
 // Bump CACHE on every release so old cached files are dropped.
-const CACHE = 'chessvsbots-v23-l26-fx1';
+const CACHE = 'chessvsbots-v24-1022';
 const ASSETS = [
   './',
   './index.html',
