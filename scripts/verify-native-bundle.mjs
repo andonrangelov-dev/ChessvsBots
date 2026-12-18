@@ -7,7 +7,7 @@ if (statSync(file).size < 3000 || !source.includes('ChessNative')) {
 const android = (process.env.TARGET_PLATFORM || 'ios').trim() === 'android';
 if (android) {
   // Google Play build: ads + "Remove Ads" must be present
-  for (const needed of ['AdMob', 'removeads', 'purchaseRemoveAds', 'showInterstitial']) {
+  for (const needed of ['AdMob', 'removeads', 'purchaseRemoveAds', 'showInterstitial', 'backButton', '__cvbHandleBack']) {
     if (!source.includes(needed)) throw new Error('FATAL: the Android bundle lacks ads / purchase code: ' + needed);
   }
   console.log('PASS: Android native bundle with ads and Remove Ads (' + statSync(file).size + ' bytes).');
