@@ -1,0 +1,174 @@
+# Android App Bundle for Google Play - the same steps as Codemagic "chess-android-release".
+# Built on Bitrise (ios-builder, workflow "android", tools/gha_android.py runs this file) or GitHub Actions.
+# Ads: test = Google demo interstitials (closed / internal testing); real = own AdMob IDs (production only,
+# needs vars ADMOB_ANDROID_APP_ID and ADMOB_ANDROID_INTERSTITIAL_ID of Chess vs Bots).
+# versionCode = run number + 10 (the same formula as Codemagic: Play release 28 = build 18).
+name: Android AAB (Google Play)
+on:
+  workflow_dispatch:
+    inputs:
+      ads:
+        description: 'Ads: test (closed/internal testing) or real (production)'
+        type: choice
+        options: [test, real]
+        default: test
+      version_name:
+        description: 'Version name shown in Google Play (normally package.json version)'
+        required: true
+        default: '1.0.22'
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_ADS: ${{ inputs.ads == 'real' && 'false' || 'true' }}
+      CVB_ADS_MODE: ${{ inputs.ads == 'real' && 'production' || 'test' }}
+      VERSION_NAME: ${{ inputs.version_name }}
+      TARGET_PLATFORM: android
+      BUNDLE_ID: com.chessvsbots.app
+      CHESS_RELEASE_MODE: test
+      ADMOB_ANDROID_APP_ID: ${{ inputs.ads == 'real' && vars.ADMOB_ANDROID_APP_ID || '' }}
+      ADMOB_ANDROID_INTERSTITIAL_ID: ${{ inputs.ads == 'real' && vars.ADMOB_ANDROID_INTERSTITIAL || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Version code (run number + 10, as in Codemagic)
+        run: |
+          echo "BUILD_NUMBER=$((0 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "PROJECT_BUILD_NUMBER=$((0 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Prepare the upload keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: hashi_upload
+          KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "CM_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks"
+            echo "CM_KEYSTORE_PASSWORD=$KS_PASS"
+            echo "CM_KEY_ALIAS=$KS_ALIAS"
+            echo "CM_KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+      - name: Install dependencies, bundle native services and run checks
+        run: |
+          set -e
+          node --version
+          npm ci --no-audit --no-fund
+          # Android-only native plugins (AdMob, Google Play Billing, Back button), as in Codemagic
+          npm install --no-audit --no-fund @capacitor/android@8.5.3 @capacitor/app@8.1.2 @capacitor-community/admob@^8.2.0 @capgo/native-purchases@^8.9.0
+          npm run native:bundle
+          npm run web:check
+          npm run test:engine
+          npm run native:verify
+          npm run release:verify
+      - name: Create native Android project and copy the game
+        run: |
+          set -e
+          npx cap add android
+          npx cap sync android
+      - name: App icon, AdMob App ID, version and release signing
+        run: |
+            python3 - <<'PYANDROID'
+            import json, os, re, shutil, subprocess
+            from pathlib import Path
+            res = Path('android/app/src/main/res')
+            def _resize_icon(src, px, out):
+                try:
+                    from PIL import Image
+                except ImportError:
+                    import subprocess, sys, site
+                    for extra in ([], ['--break-system-packages']):
+                        if subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--user', 'pillow'] + extra).returncode == 0: break
+                    if site.getusersitepackages() not in sys.path: sys.path.append(site.getusersitepackages())
+                    try:
+                        from PIL import Image
+                    except ImportError:
+                        Image = None
+                if Image is not None:
+                    Image.open(src).convert('RGBA').resize((px, px), Image.LANCZOS).save(out); return
+                import shutil, subprocess
+                if shutil.which('convert'):
+                    subprocess.run(['convert', src, '-resize', '%dx%d' % (px, px), out], check=True); return
+                shutil.copyfile(src, out)
+            for d, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
+                folder = res / ('mipmap-' + d); folder.mkdir(parents=True, exist_ok=True)
+                for name in ('ic_launcher.png', 'ic_launcher_round.png'):   # legacy icons (Android 7 and older)
+                    _resize_icon('assets/icon-only.png', px, str(folder / name))
+            # full-bleed ADAPTIVE launcher icon for Android 8+ (no small icon on a white plate):
+            # assets/android-adaptive = background layer (app icon + extended edges) + transparent foreground
+            for folder in Path('assets/android-adaptive').iterdir():
+                if folder.is_dir():
+                    dest = res / folder.name; dest.mkdir(parents=True, exist_ok=True)
+                    for f in folder.iterdir():
+                        shutil.copy(f, dest / f.name)
+            # Capacitor's template paints the adaptive background white (@color/ic_launcher_background): make it the icon's dark blue,
+            # and check that the launcher really uses the full-size picture layer
+            (res / 'values' / 'ic_launcher_background.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B1633</color>\n</resources>\n')
+            for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
+                x = (res / 'mipmap-anydpi-v26' / name).read_text()
+                if '@mipmap/ic_launcher_background' not in x: raise SystemExit('adaptive icon not installed: ' + name)
+            for d in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+                if not (res / ('mipmap-' + d) / 'ic_launcher_background.png').exists(): raise SystemExit('missing adaptive background ' + d)
+            print('Android: adaptive launcher icon installed')
+            # AdMob app id (Google sample id for test builds) + permissions for ads and Google Play Billing
+            sample = 'ca-app-pub-3940256099942544~3347511713'
+            production = os.environ.get('CVB_ADS_MODE', 'test').strip() == 'production'
+            admob = (os.environ.get('ADMOB_ANDROID_APP_ID') or '').strip() or ('' if production else sample)
+            if not re.fullmatch(r'ca-app-pub-\d{16}~\d{10}', admob):
+                raise SystemExit('ADMOB_ANDROID_APP_ID is missing or not a valid AdMob app ID')
+            if production and admob == sample:
+                raise SystemExit('A production build needs your own ADMOB_ANDROID_APP_ID, not the Google sample ID')
+            plugins = Path('android/capacitor.settings.gradle').read_text()
+            if 'admob' not in plugins or 'native-purchases' not in plugins or 'capacitor-app' not in plugins:
+                raise SystemExit('AdMob / native-purchases / App (back button) Capacitor plugins were not registered by cap sync')
+            manifest = Path('android/app/src/main/AndroidManifest.xml')
+            m = manifest.read_text()
+            if 'com.google.android.gms.ads.APPLICATION_ID' not in m:
+                m = m.replace('</application>', '    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s"/>\n    </application>' % admob, 1)
+            for perm in ('com.google.android.gms.permission.AD_ID', 'com.android.vending.BILLING', 'android.permission.ACCESS_NETWORK_STATE'):
+                if perm not in m:
+                    m = m.replace('</manifest>', '    <uses-permission android:name="%s" />\n</manifest>' % perm, 1)
+            manifest.write_text(m)
+            print('Android: AdMob app %s (%s ads), billing permission' % (admob, 'REAL' if production else 'TEST'))
+            version = os.environ.get('VERSION_NAME') or json.load(open('package.json'))['version']
+            gradle = Path('android/app/build.gradle')
+            g = gradle.read_text()
+            build = int(os.environ.get('PROJECT_BUILD_NUMBER') or os.environ.get('BUILD_NUMBER') or '1') + 10
+            g = re.sub(r'versionCode\s+\d+', 'versionCode %d' % build, g)
+            g = re.sub(r'versionName\s+"[^"]*"', 'versionName "%s"' % version, g)
+            if 'signingConfigs' not in g:
+                signing = '''
+                signingConfigs {
+                    release {
+                        if (System.getenv("CM_KEYSTORE_PATH")) {
+                            storeFile file(System.getenv("CM_KEYSTORE_PATH"))
+                            storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                            keyAlias System.getenv("CM_KEY_ALIAS")
+                            keyPassword System.getenv("CM_KEY_PASSWORD")
+                        }
+                    }
+                }
+            '''
+                g = g.replace('android {', 'android {' + signing, 1)
+                g = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', g, count=1)
+            gradle.write_text(g)
+            print('Android: versionName %s | versionCode %d | release signing' % (version, build))
+            PYANDROID
+      - name: Build signed Android App Bundle
+        run: |
+          cd android
+          ./gradlew bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aab-${{ inputs.version_name }}-${{ github.run_number }}-${{ inputs.ads }}
+          path: android/app/build/outputs/**/*.aab
+          if-no-files-found: error
