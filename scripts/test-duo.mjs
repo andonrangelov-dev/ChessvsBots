@@ -1,4 +1,4 @@
-// End-to-end tests of "Two players" (two people on one device) and of the 14 languages, in headless Chromium.
+// End-to-end tests of "Two players" (two people on one device) and of the 27 languages, in headless Chromium.
 //   node scripts/test-duo.mjs        (SHOTS=dir to save screenshots)
 import http from 'node:http';
 import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
@@ -194,9 +194,9 @@ try {
     await page.ctx.close();
   }
 
-  // ── 6. 14 languages: detected from the device, two-player texts translated ─
+  // ── 6. 27 languages: detected from the device, two-player texts translated ─
   {
-    const langs = { 'ja': 'ja', 'ko': 'ko', 'zh-TW': 'zh', 'zh-CN': 'zh', 'ru': 'ru', 'pl': 'pl', 'tr': 'tr', 'de': 'de', 'bg': 'bg', 'pt-BR': 'pt' };
+    const langs = { 'ja': 'ja', 'ko': 'ko', 'zh-TW': 'zh', 'zh-CN': 'zh-CN', 'sv': 'sv', 'uk': 'uk', 'ru': 'ru', 'pl': 'pl', 'tr': 'tr', 'de': 'de', 'bg': 'bg', 'pt-BR': 'pt' };
     for (const [loc, code] of Object.entries(langs)) {
       const page = await newPage({ locale: loc });
       await page.goto(URL_); await page.waitForSelector('#duoBtn');
@@ -204,7 +204,7 @@ try {
       const btn = await page.textContent('#duoBtn');
       assert.ok(btn && btn !== '👥 Two players' || code === 'en', 'translated two-player button in ' + code + ': ' + btn);
       const opts = await page.$$eval('#langSel option', o => o.length);
-      assert.equal(opts, 14);
+      assert.equal(opts, 27);
       await page.click('#duoBtn'); await page.waitForSelector('#duoSetupScreen.active');
       await page.click('#duoStartBtn'); await page.waitForSelector('#duoScreen.active');
       const txt = await page.evaluate(() => document.body.innerText);
@@ -216,7 +216,7 @@ try {
       noErrors(page);
       await page.ctx.close();
     }
-    ok('14 languages: detection (zh-TW / zh-CN → 繁體中文), translated texts, no raw keys');
+    ok('27 languages: detection (zh-TW → 繁體中文, zh-CN → 简体中文), translated texts, no raw keys');
   }
   console.log('\nPASS: ' + passed + ' groups');
 } catch (e) {
